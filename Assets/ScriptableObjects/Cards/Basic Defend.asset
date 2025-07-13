@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89d0786804d8c20409ad62447d557137, type: 3}
+  m_Name: Basic Defend
+  m_EditorClassIdentifier: 
+  cardName: Basic Defend
+  icon: {fileID: 21300000, guid: ed5a15ac816ebdf45afda054af5cbe25, type: 3}
+  description: Gain 5 Block
+  cardType: 1
+  rarity: 0
+  energyCost: 1
+  basePower: 0
+  baseHealing: 5
+  isConsumable: 0
+  canBeModified: 1
+  healingAmount: 0
+  energyGain: 0
+  damageAmount: 0
+  cardEffectPrefab: {fileID: 0}
+  cardSound: {fileID: 0}

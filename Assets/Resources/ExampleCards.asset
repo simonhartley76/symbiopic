@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 877ac7104b2124e4bae1051a18377d4d, type: 3}
+  m_Name: ExampleCards
+  m_EditorClassIdentifier: 
+  basicAttack: {fileID: 11400000, guid: 8ca298af05912684b8b802becd2fded4, type: 2}
+  basicDefend: {fileID: 11400000, guid: 398097a140fc5944ba05d324f30af365, type: 2}
+  basicHeal: {fileID: 11400000, guid: d0e3a5bfaaa1b5744ab7aaec7b2ab893, type: 2}
+  basicEnergy: {fileID: 11400000, guid: d0e3a5bfaaa1b5744ab7aaec7b2ab893, type: 2}
+  doubleAttack: {fileID: 11400000, guid: a0eb54e82dc76c54b86a0c6a058c0b29, type: 2}
+  shieldBlock: {fileID: 11400000, guid: ae48a459bca66fc41943f4f8c3dbd0c0, type: 2}
+  massHeal: {fileID: 11400000, guid: 99de9175f272d3648985304e50bd003c, type: 2}
+  energyBurst: {fileID: 11400000, guid: da4c4fcc996556e438ec696fa46b1bb0, type: 2}

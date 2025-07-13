@@ -1,0 +1,96 @@
+using UnityEngine;
+using System.Collections.Generic;
+
+/// <summary>
+/// Manages saving and loading game progress.
+/// </summary>
+public class SaveSystem {
+    private const string SAVE_KEY_PREFIX = "Symbiopic_Save_";
+    private const string CURRENT_CHAPTER_KEY = "CurrentChapter";
+    private const string PLAYER_ENERGY_KEY = "PlayerEnergy";
+    private const string DECK_COUNT_KEY = "DeckCount";
+    private const string CARD_PREFIX = "Card_";
+    
+    public static void SaveProgress()
+    {
+        // Save current chapter
+        if (GameManager.Instance != null)
+        {
+            PlayerPrefs.SetInt(SAVE_KEY_PREFIX + CURRENT_CHAPTER_KEY, GameManager.Instance.currentChapter);
+        }
+        
+        // Save player energy
+        if (EnergyManager.Instance != null)
+        {
+            PlayerPrefs.SetInt(SAVE_KEY_PREFIX + PLAYER_ENERGY_KEY, EnergyManager.Instance.CurrentEnergy);
+        }
+        
+        // Save deck
+        if (PlayerDeckManager.Instance != null)
+        {
+            var deck = PlayerDeckManager.Instance.GetCurrentDeck();
+            PlayerPrefs.SetInt(SAVE_KEY_PREFIX + DECK_COUNT_KEY, deck.Count);
+            
+            for (int i = 0; i < deck.Count; i++)
+            {
+                if (deck[i] != null)
+                {
+                    // Save card ID or other unique identifier
+                    PlayerPrefs.SetString(SAVE_KEY_PREFIX + CARD_PREFIX + i, deck[i].cardName);
+                }
+            }
+        }
+        
+        // Save all changes
+        PlayerPrefs.Save();
+        Debug.Log("Game progress saved successfully!");
+    }
+    
+    public static void LoadProgress()
+    {
+        // Load current chapter
+        if (GameManager.Instance != null)
+        {
+            int chapter = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + CURRENT_CHAPTER_KEY, 1);
+            GameManager.Instance.StartChapter(chapter);
+        }
+        
+        // Load player energy
+        if (EnergyManager.Instance != null)
+        {
+            int energy = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + PLAYER_ENERGY_KEY, 100);
+            EnergyManager.Instance.ResetEnergy(); // This will set the energy to max
+            EnergyManager.Instance.UseEnergy(EnergyManager.Instance.MaxEnergy - energy); // Adjust to saved value
+        }
+        
+        // Load deck
+        if (PlayerDeckManager.Instance != null)
+        {
+            int deckCount = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + DECK_COUNT_KEY, 0);
+            List<CardSO> loadedDeck = new List<CardSO>();
+            
+            for (int i = 0; i < deckCount; i++)
+            {
+                string cardId = PlayerPrefs.GetString(SAVE_KEY_PREFIX + CARD_PREFIX + i, "");
+                if (!string.IsNullOrEmpty(cardId))
+                {
+                    // TODO: Load card data from resources or card database
+                    // For now, we'll just create a placeholder
+                    CardSO card = ScriptableObject.CreateInstance<CardSO>();
+                    card.cardName = cardId;
+                    loadedDeck.Add(card);
+                }
+            }
+            
+            PlayerDeckManager.Instance.InitializeDeck(loadedDeck);
+        }
+        
+        Debug.Log("Game progress loaded successfully!");
+    }
+    
+    public static void ClearSaveData()
+    {
+        PlayerPrefs.DeleteAll();
+        Debug.Log("Save data cleared!");
+    }
+}
