@@ -155,6 +155,14 @@ MonoBehaviour:
   chapterText: {fileID: 382480271}
   locationText: {fileID: 0}
   statusText: {fileID: 0}
+  tileInfoPanel: {fileID: 0}
+  tileInfoText: {fileID: 0}
+  moveToTileButton: {fileID: 0}
+  cameraController: {fileID: 2105905819}
+  zoomInButton: {fileID: 0}
+  zoomOutButton: {fileID: 0}
+  resetViewButton: {fileID: 0}
+  tilemapInteraction: {fileID: 1183925236}
 --- !u!4 &242581324
 Transform:
   m_ObjectHideFlags: 0
@@ -847,12 +855,12 @@ Transform:
   m_GameObject: {fileID: 837127632}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -435, y: -248.5, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1183925233}
-  m_Father: {fileID: 2027146039}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!156049354 &837127634
 Grid:
@@ -862,7 +870,7 @@ Grid:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 837127632}
   m_Enabled: 1
-  m_CellSize: {x: 1, y: 1, z: 1}
+  m_CellSize: {x: 1.1, y: 1.1, z: 1}
   m_CellGap: {x: 0, y: 0, z: 0}
   m_CellLayout: 1
   m_CellSwizzle: 0
@@ -900,11 +908,13 @@ MonoBehaviour:
   createEnergyManager: 1
   createPlayerDeckManager: 1
   createCardUIManager: 1
+  createCardSetupManager: 1
   sceneControllerPrefab: {fileID: 0}
   gameManagerPrefab: {fileID: 0}
   energyManagerPrefab: {fileID: 0}
   playerDeckManagerPrefab: {fileID: 0}
   cardUIManagerPrefab: {fileID: 0}
+  cardSetupManagerPrefab: {fileID: 0}
 --- !u!4 &1095704887
 Transform:
   m_ObjectHideFlags: 0
@@ -931,6 +941,7 @@ GameObject:
   - component: {fileID: 1183925233}
   - component: {fileID: 1183925235}
   - component: {fileID: 1183925234}
+  - component: {fileID: 1183925236}
   m_Layer: 0
   m_Name: Tilemap
   m_TagString: Untagged
@@ -947,7 +958,7 @@ Transform:
   m_GameObject: {fileID: 1183925232}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 401.0538, y: 154.38795, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2285,6 +2296,27 @@ Tilemap:
     e31: 0
     e32: 0
     e33: 1
+--- !u!114 &1183925236
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1183925232}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6e93f97712159a4396b2459447d9660, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  tilemap: {fileID: 1183925235}
+  grid: {fileID: 837127634}
+  mapCamera: {fileID: 2058514512}
+  selectedColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+  hoverColor: {r: 0, g: 1, b: 1, a: 1}
+  highlightIntensity: 0.3
+  selectionIndicator: {fileID: 0}
+  tileTypes: []
+  tileTypeMapping: 
 --- !u!1 &1238014211
 GameObject:
   m_ObjectHideFlags: 0
@@ -2758,6 +2790,7 @@ GameObject:
   - component: {fileID: 2027146042}
   - component: {fileID: 2027146041}
   - component: {fileID: 2027146040}
+  - component: {fileID: 2105905825}
   m_Layer: 5
   m_Name: MapCanvas
   m_TagString: Untagged
@@ -2776,9 +2809,8 @@ RectTransform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 837127633}
-  m_Father: {fileID: 357000720}
+  m_Children: []
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
@@ -2848,6 +2880,19 @@ Canvas:
   m_SortingLayerID: 0
   m_SortingOrder: 0
   m_TargetDisplay: 0
+--- !u!114 &2105905825
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2027146038}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e87e7b83f8f183418bd26cdf3d4b558, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_ShowMaskGraphic: 0
 --- !u!1 &2058514510
 GameObject:
   m_ObjectHideFlags: 0
@@ -2873,7 +2918,7 @@ AudioListener:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2058514510}
-  m_Enabled: 1
+  m_Enabled: 0
 --- !u!20 &2058514512
 Camera:
   m_ObjectHideFlags: 0
@@ -2909,11 +2954,8 @@ Camera:
   far clip plane: 1000
   field of view: 60
   orthographic: 1
-  orthographic size: 10
+  orthographic size: 8
   m_Depth: -1
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 0
@@ -2925,6 +2967,9 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 33
 --- !u!4 &2058514513
 Transform:
   m_ObjectHideFlags: 0
@@ -2934,12 +2979,134 @@ Transform:
   m_GameObject: {fileID: 2058514510}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 495, y: 175, z: -10}
+  m_LocalPosition: {x: 28, y: 30, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2105905819
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2105905812}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3bb16c346bc78144c87d7bcb1d05eadb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  mapCamera: {fileID: 2058514512}
+  panSpeed: 20
+  zoomSpeed: 5
+  minZoom: 3
+  maxZoom: 15
+  minX: 20
+  maxX: 40
+  minY: 20
+  maxY: 40
+  enableMousePan: 1
+  enableKeyboardPan: 1
+  enableScrollZoom: 1
+  panUpKey: 119
+  panDownKey: 115
+  panLeftKey: 97
+  panRightKey: 100
+--- !u!1 &2105905812
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2105905816}
+  - component: {fileID: 2105905817}
+  - component: {fileID: 2105905818}
+  - component: {fileID: 2105905819}
+  m_Layer: 0
+  m_Name: Map Camera
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!20 &2105905817
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2105905812}
+  m_Enabled: 0
+  serializedVersion: 2
+  m_ClearFlags: 1
+  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.3
+  far clip plane: 1000
+  field of view: 60
+  orthographic: 1
+  orthographic size: 10
+  m_Depth: -2
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 1
+
+--- !u!4 &2105905816
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2105905812}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 28, y: 25, z: -10}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!81 &2105905818
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2105905812}
+  m_Enabled: 1
 --- !u!1 &2105905813
 GameObject:
   m_ObjectHideFlags: 0
@@ -3043,6 +3210,7 @@ SceneRoots:
   m_Roots:
   - {fileID: 2058514513}
   - {fileID: 2105905815}
+  - {fileID: 837127633}
   - {fileID: 357000720}
   - {fileID: 1238014214}
   - {fileID: 1095704887}

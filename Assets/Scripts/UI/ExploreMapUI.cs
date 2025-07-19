@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Tilemaps;
 using TMPro;
 
 /// <summary>
@@ -20,12 +21,30 @@ public class ExploreMapUI : MonoBehaviour
     [Header("Game Status")]
     [SerializeField] private TextMeshProUGUI statusText;
     
+    [Header("Tile Information")]
+    [SerializeField] private GameObject tileInfoPanel;
+    [SerializeField] private TextMeshProUGUI tileInfoText;
+    [SerializeField] private Button moveToTileButton;
+    
+    [Header("Map Controls")]
+    [SerializeField] private MapCameraController cameraController;
+    [SerializeField] private Button zoomInButton;
+    [SerializeField] private Button zoomOutButton;
+    [SerializeField] private Button resetViewButton;
+    
+    [Header("Tilemap Interaction")]
+    [SerializeField] private TilemapInteractionManager tilemapInteraction;
+    
+    private Vector3Int selectedTilePosition;
+    private TileBase selectedTileData;
+    
     private void Start()
     {
         Debug.Log("[ExploreMapUI] Initializing...");
         
         ValidateReferences();
         SetupButtonListeners();
+        SetupTileSelectionEvents();
         UpdateUI();
         
         Debug.Log("[ExploreMapUI] Initialization complete.");
@@ -71,6 +90,12 @@ public class ExploreMapUI : MonoBehaviour
             Debug.LogWarning("[ExploreMapUI] Status Text is not assigned (optional).");
         else
             Debug.Log("[ExploreMapUI] Status Text is assigned.");
+            
+        // Map controls
+        if (cameraController == null)
+            Debug.LogWarning("[ExploreMapUI] Camera Controller is not assigned!");
+        else
+            Debug.Log("[ExploreMapUI] Camera Controller is assigned.");
     }
     
     private void SetupButtonListeners()
@@ -95,7 +120,49 @@ public class ExploreMapUI : MonoBehaviour
             Debug.Log("[ExploreMapUI] Restart button listener added.");
         }
         
+        // Map control buttons
+        if (zoomInButton != null)
+        {
+            zoomInButton.onClick.AddListener(OnZoomInClicked);
+        }
+        
+        if (zoomOutButton != null)
+        {
+            zoomOutButton.onClick.AddListener(OnZoomOutClicked);
+        }
+        
+        if (resetViewButton != null)
+        {
+            resetViewButton.onClick.AddListener(OnResetViewClicked);
+        }
+        
+        if (moveToTileButton != null)
+        {
+            moveToTileButton.onClick.AddListener(OnMoveToTileClicked);
+        }
+        
         Debug.Log("[ExploreMapUI] Button listeners set up complete.");
+    }
+    
+    private void SetupTileSelectionEvents()
+    {
+        // Find tilemap interaction manager and subscribe to its events
+        if (tilemapInteraction == null)
+        {
+            tilemapInteraction = FindFirstObjectByType<TilemapInteractionManager>();
+        }
+        
+        if (tilemapInteraction != null)
+        {
+            tilemapInteraction.OnTileSelected += OnTileSelected;
+            tilemapInteraction.OnTileHovered += OnTileHovered;
+            tilemapInteraction.OnTileUnhovered += OnTileUnhovered;
+            Debug.Log("[ExploreMapUI] Subscribed to tilemap interaction manager");
+        }
+        else
+        {
+            Debug.LogWarning("[ExploreMapUI] No TilemapInteractionManager found!");
+        }
     }
     
     private void UpdateUI()
@@ -126,7 +193,104 @@ public class ExploreMapUI : MonoBehaviour
             statusText.text = "Status: Exploring";
         }
         
+        // Update tile info panel
+        UpdateTileInfoPanel();
+        
         Debug.Log("[ExploreMapUI] UI updated.");
+    }
+    
+    private void UpdateTileInfoPanel()
+    {
+        if (tileInfoPanel == null) return;
+        
+        if (tilemapInteraction != null && tilemapInteraction.IsSelected)
+        {
+            tileInfoPanel.SetActive(true);
+            if (tileInfoText != null)
+            {
+                tileInfoText.text = tilemapInteraction.GetTileInfo(selectedTilePosition);
+            }
+            if (moveToTileButton != null)
+            {
+                moveToTileButton.interactable = true;
+            }
+        }
+        else
+        {
+            tileInfoPanel.SetActive(false);
+            if (moveToTileButton != null)
+            {
+                moveToTileButton.interactable = false;
+            }
+        }
+    }
+    
+    // Tile Selection Events
+    private void OnTileSelected(Vector3Int gridPosition, TileBase tileData)
+    {
+        selectedTilePosition = gridPosition;
+        selectedTileData = tileData;
+        UpdateTileInfoPanel();
+        ShowStatusMessage($"Selected tile at {gridPosition}");
+    }
+    
+    private void OnTileHovered(Vector3Int gridPosition, TileBase tileData)
+    {
+        ShowStatusMessage($"Hovering over tile at {gridPosition}");
+    }
+    
+    private void OnTileUnhovered()
+    {
+        ShowStatusMessage("Exploring");
+    }
+    
+    // Map Control Events
+    private void OnZoomInClicked()
+    {
+        if (cameraController != null)
+        {
+            Camera cam = cameraController.GetComponent<Camera>();
+            if (cam != null)
+            {
+                float newSize = cam.orthographicSize - 1f;
+                cameraController.SetZoom(newSize);
+            }
+        }
+    }
+    
+    private void OnZoomOutClicked()
+    {
+        if (cameraController != null)
+        {
+            Camera cam = cameraController.GetComponent<Camera>();
+            if (cam != null)
+            {
+                float newSize = cam.orthographicSize + 1f;
+                cameraController.SetZoom(newSize);
+            }
+        }
+    }
+    
+    private void OnResetViewClicked()
+    {
+        if (cameraController != null)
+        {
+            cameraController.FocusOnPosition(Vector3.zero);
+            cameraController.SetZoom(10f);
+        }
+    }
+    
+    private void OnMoveToTileClicked()
+    {
+        if (tilemapInteraction != null && tilemapInteraction.IsSelected)
+        {
+            if (cameraController != null)
+            {
+                Vector3 worldPosition = tilemapInteraction.GetWorldPosition(selectedTilePosition);
+                cameraController.FocusOnPosition(worldPosition);
+            }
+            ShowStatusMessage($"Moved to tile at {selectedTilePosition}");
+        }
     }
     
     /// <summary>
