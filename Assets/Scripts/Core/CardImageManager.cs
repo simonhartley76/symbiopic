@@ -18,7 +18,7 @@ public class CardImageManager : MonoBehaviour
         {
             instance = this;
             DontDestroyOnLoad(gameObject);
-            LoadCardImagesFromResources();
+            LoadCardImages();
         }
         else
         {
@@ -26,25 +26,27 @@ public class CardImageManager : MonoBehaviour
         }
     }
     
-    private void LoadCardImagesFromResources()
+    private void LoadCardImages()
     {
-        // Load card images from Resources folder if not set in inspector
-        if (commonCardImage == null)
+        // Load common card image
+        commonCardImage = Resources.Load<Sprite>("card_common");
+        if (commonCardImage != null)
         {
-            commonCardImage = Resources.Load<Sprite>("card_common");
-            Debug.Log("[CardImageManager] Loaded common card image from Resources");
+            // Image loaded successfully
         }
         
-        if (uncommonCardImage == null)
+        // Load uncommon card image
+        uncommonCardImage = Resources.Load<Sprite>("card_uncommon");
+        if (uncommonCardImage != null)
         {
-            uncommonCardImage = Resources.Load<Sprite>("card_uncommon");
-            Debug.Log("[CardImageManager] Loaded uncommon card image from Resources");
+            // Image loaded successfully
         }
         
-        if (rareCardImage == null)
+        // Load rare card image
+        rareCardImage = Resources.Load<Sprite>("card_rare");
+        if (rareCardImage != null)
         {
-            rareCardImage = Resources.Load<Sprite>("card_rare");
-            Debug.Log("[CardImageManager] Loaded rare card image from Resources");
+            // Image loaded successfully
         }
     }
     
@@ -71,11 +73,19 @@ public class CardImageManager : MonoBehaviour
     {
         if (card == null) return;
         
-        // Only assign image if card doesn't already have one
-        if (card.icon == null)
+        switch (card.rarity)
         {
-            card.icon = GetCardImageByRarity(card.rarity);
-            Debug.Log($"[CardImageManager] Assigned {card.rarity} image to card: {card.cardName}");
+            case Rarity.Common:
+                card.icon = commonCardImage;
+                break;
+            case Rarity.Uncommon:
+                card.icon = uncommonCardImage;
+                break;
+            case Rarity.Rare:
+            case Rarity.Epic:
+            case Rarity.Mythic:
+                card.icon = rareCardImage;
+                break;
         }
     }
     
@@ -87,7 +97,5 @@ public class CardImageManager : MonoBehaviour
         {
             AssignCardImage(card);
         }
-        
-        Debug.Log($"[CardImageManager] Assigned images to {cards.Count} cards");
     }
 } 

@@ -23,8 +23,6 @@ public class SceneSetupHelper : MonoBehaviour
     
     private void Awake()
     {
-        Debug.Log("[SceneSetupHelper] Checking for required managers...");
-        
         // Check and create SceneController
         if (createSceneController && SceneController.Instance == null)
         {
@@ -60,8 +58,6 @@ public class SceneSetupHelper : MonoBehaviour
         {
             CreateManager("CardSetupManager", cardSetupManagerPrefab, "Prefabs/Managers/CardSetupManager");
         }
-        
-        Debug.Log("[SceneSetupHelper] Manager check complete.");
     }
     
     private void CreateManager(string managerName, GameObject prefab, string resourcePath)
@@ -72,7 +68,6 @@ public class SceneSetupHelper : MonoBehaviour
         if (prefab != null)
         {
             managerObj = Instantiate(prefab);
-            Debug.Log($"[SceneSetupHelper] Created {managerName} from assigned prefab.");
         }
         else
         {
@@ -81,13 +76,11 @@ public class SceneSetupHelper : MonoBehaviour
             if (resourcePrefab != null)
             {
                 managerObj = Instantiate(resourcePrefab);
-                Debug.Log($"[SceneSetupHelper] Created {managerName} from Resources/{resourcePath}.");
             }
             else
             {
                 // Create a basic GameObject with the required component
                 managerObj = new GameObject(managerName);
-                Debug.Log($"[SceneSetupHelper] Created basic {managerName} GameObject.");
                 
                 // Add the appropriate component based on manager name
                 switch (managerName)
@@ -114,11 +107,7 @@ public class SceneSetupHelper : MonoBehaviour
             }
         }
         
-        if (managerObj != null)
-        {
-            Debug.Log($"[SceneSetupHelper] Successfully created {managerName}.");
-        }
-        else
+        if (managerObj == null)
         {
             Debug.LogError($"[SceneSetupHelper] Failed to create {managerName}!");
         }
@@ -130,8 +119,6 @@ public class SceneSetupHelper : MonoBehaviour
     [ContextMenu("Create All Managers")]
     public void CreateAllManagers()
     {
-        Debug.Log("[SceneSetupHelper] Manually creating all managers...");
-        
         if (SceneController.Instance == null)
             CreateManager("SceneController", sceneControllerPrefab, "Prefabs/Managers/SceneController");
             

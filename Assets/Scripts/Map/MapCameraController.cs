@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Tilemaps;
 
 /// <summary>
 /// Controls camera movement and zoom for the explore map
@@ -9,14 +10,14 @@ public class MapCameraController : MonoBehaviour
     [SerializeField] private Camera mapCamera;
     [SerializeField] private float panSpeed = 20f;
     [SerializeField] private float zoomSpeed = 5f;
-    [SerializeField] private float minZoom = 3f;
-    [SerializeField] private float maxZoom = 15f;
+    [SerializeField] private float minZoom = 4f; // Increased minimum zoom
+    [SerializeField] private float maxZoom = 12f; // Reduced maximum zoom
     
     [Header("Boundaries")]
-    [SerializeField] private float minX = -50f;
-    [SerializeField] private float maxX = 50f;
-    [SerializeField] private float minY = -50f;
-    [SerializeField] private float maxY = 50f;
+    [SerializeField] private float minX = -20f; // Wider boundaries
+    [SerializeField] private float maxX = 20f;
+    [SerializeField] private float minY = -15f; // Adjusted for bottom panel
+    [SerializeField] private float maxY = 15f;
     
     [Header("Input Settings")]
     [SerializeField] private bool enableMousePan = true;
@@ -35,10 +36,7 @@ public class MapCameraController : MonoBehaviour
         if (mapCamera == null)
         {
             mapCamera = Camera.main;
-            Debug.Log("[MapCameraController] Using main camera");
         }
-        
-        Debug.Log("[MapCameraController] Initialized");
     }
     
     private void Update()
@@ -136,6 +134,34 @@ public class MapCameraController : MonoBehaviour
         Vector3 newPos = new Vector3(position.x, position.y, mapCamera.transform.position.z);
         mapCamera.transform.position = newPos;
         ClampCameraPosition();
+    }
+    
+    /// <summary>
+    /// Center camera on the map
+    /// </summary>
+    public void CenterOnMap()
+    {
+        // Find the tilemap and center on it
+        var tilemap = FindObjectOfType<Tilemap>();
+        if (tilemap != null)
+        {
+            Bounds tilemapBounds = tilemap.localBounds;
+            Vector3 mapCenter = tilemapBounds.center;
+            
+            // Apply grid offset if grid exists
+            var grid = tilemap.GetComponentInParent<Grid>();
+            if (grid != null)
+            {
+                mapCenter += grid.transform.position;
+            }
+            
+            FocusOnPosition(mapCenter);
+        }
+        else
+        {
+            // Fallback to origin
+            FocusOnPosition(Vector3.zero);
+        }
     }
     
     /// <summary>

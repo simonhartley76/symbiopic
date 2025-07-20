@@ -28,7 +28,6 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
     
     private CardSO cardData;
     private bool isSelected = false;
-    private bool isDragging = false;
     private Vector3 originalScale;
     private CanvasGroup canvasGroup;
     
@@ -51,13 +50,11 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
         {
             image = gameObject.AddComponent<Image>();
             image.color = new Color(1, 1, 1, 0); // Transparent
-            Debug.Log($"[CardUI] Added transparent Image component for pointer events");
         }
         else
         {
             // Ensure the image can receive pointer events
             image.raycastTarget = true;
-            Debug.Log($"[CardUI] Image component found with raycastTarget: {image.raycastTarget}");
         }
         
         // Check if we have a RectTransform (required for UI elements)
@@ -66,20 +63,12 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
         {
             Debug.LogError($"[CardUI] Missing RectTransform component!");
         }
-        else
-        {
-            Debug.Log($"[CardUI] RectTransform found with size: {rectTransform.sizeDelta}");
-        }
-        
-        Debug.Log($"[CardUI] Awake completed for card UI");
     }
     
     public void Initialize(CardSO card)
     {
         cardData = card;
-        Debug.Log($"[CardUI] Initializing card: {card?.cardName}");
         UpdateUI();
-        Debug.Log($"[CardUI] Card initialization complete: {card?.cardName}");
     }
     
     private void UpdateUI()
@@ -113,10 +102,6 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
                     // Fallback: try to load image directly from Resources based on rarity
                     string imageName = GetImageNameByRarity(cardData.rarity);
                     cardData.icon = Resources.Load<Sprite>(imageName);
-                    if (cardData.icon != null)
-                    {
-                        Debug.Log($"[CardUI] Loaded {cardData.rarity} image for card: {cardData.cardName}");
-                    }
                 }
             }
             
@@ -131,66 +116,44 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
     
     private void OnCardClicked()
     {
-        Debug.Log($"[CardUI] Card clicked: {cardData?.cardName}");
         OnCardSelected?.Invoke(cardData);
         ToggleSelection();
     }
     
     public void OnPointerClick(PointerEventData eventData)
     {
-        // Handle click events - this is the primary click handler
-        Debug.Log($"[CardUI] Pointer click detected on: {cardData?.cardName} at position {eventData.position}");
         OnCardClicked();
     }
     
     public void OnPointerEnter(PointerEventData eventData)
     {
-        Debug.Log($"[CardUI] Pointer entered: {cardData?.cardName}");
+        // Optional: Add hover effect
     }
     
     public void OnPointerExit(PointerEventData eventData)
     {
-        Debug.Log($"[CardUI] Pointer exited: {cardData?.cardName}");
+        // Optional: Remove hover effect
     }
     
     public void OnBeginDrag(PointerEventData eventData)
     {
-        // Allow dragging any card, not just selected ones
-        Debug.Log($"[CardUI] Begin drag on: {cardData?.cardName} at position {eventData.position}");
-        
-        isDragging = true;
+        canvasGroup.alpha = 0.6f;
+        canvasGroup.blocksRaycasts = false;
         transform.localScale = originalScale * dragScale;
-        if (canvasGroup != null)
-            canvasGroup.alpha = 0.8f;
-            
-        // Bring the dragged card to the front
-        transform.SetAsLastSibling();
-        
         OnCardDragStarted?.Invoke(this);
-        Debug.Log($"[CardUI] Started dragging card: {cardData?.cardName} and invoked event");
     }
     
     public void OnDrag(PointerEventData eventData)
     {
-        if (!isDragging) return;
-        
-        // Update position during drag
-        transform.position = eventData.position;
+        // The actual dragging is handled by the parent UI system
     }
     
     public void OnEndDrag(PointerEventData eventData)
     {
-        if (!isDragging) return;
-        
-        Debug.Log($"[CardUI] End drag on: {cardData?.cardName} at position {eventData.position}");
-        
-        isDragging = false;
+        canvasGroup.alpha = 1f;
+        canvasGroup.blocksRaycasts = true;
         transform.localScale = originalScale;
-        if (canvasGroup != null)
-            canvasGroup.alpha = 1f;
-            
         OnCardDragEnded?.Invoke(this);
-        Debug.Log($"[CardUI] Ended dragging card: {cardData?.cardName} and invoked event");
     }
     
     public void SetSelected(bool selected)

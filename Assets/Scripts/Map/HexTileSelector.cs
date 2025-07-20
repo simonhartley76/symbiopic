@@ -72,7 +72,6 @@ public class HexTileSelector : MonoBehaviour, IPointerClickHandler
     
     public void OnPointerClick(PointerEventData eventData)
     {
-        Debug.Log($"[HexTileSelector] Tile clicked at grid position: {GridPosition}");
         SelectTile();
     }
     
@@ -107,8 +106,6 @@ public class HexTileSelector : MonoBehaviour, IPointerClickHandler
         isSelected = true;
         UpdateVisuals();
         OnTileSelected?.Invoke(this);
-        
-        Debug.Log($"[HexTileSelector] Tile selected at {GridPosition}");
     }
     
     public void DeselectTile()

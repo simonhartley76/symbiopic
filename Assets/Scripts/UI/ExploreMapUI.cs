@@ -40,84 +40,57 @@ public class ExploreMapUI : MonoBehaviour
     
     private void Start()
     {
-        Debug.Log("[ExploreMapUI] Initializing...");
-        
         ValidateReferences();
         SetupButtonListeners();
         SetupTileSelectionEvents();
         UpdateUI();
-        
-        Debug.Log("[ExploreMapUI] Initialization complete.");
     }
     
     private void ValidateReferences()
     {
-        Debug.Log("[ExploreMapUI] Validating references...");
-        
         // Navigation buttons are optional but recommended
         if (returnToHomeBaseButton == null)
             Debug.LogWarning("[ExploreMapUI] Return to HomeBase Button is not assigned!");
-        else
-            Debug.Log("[ExploreMapUI] Return to HomeBase Button is assigned.");
             
         if (saveAndQuitButton == null)
             Debug.LogWarning("[ExploreMapUI] Save and Quit Button is not assigned!");
-        else
-            Debug.Log("[ExploreMapUI] Save and Quit Button is assigned.");
             
         if (restartButton == null)
             Debug.LogWarning("[ExploreMapUI] Restart Button is not assigned!");
-        else
-            Debug.Log("[ExploreMapUI] Restart Button is assigned.");
         
         // Info texts are optional
         if (energyText == null)
             Debug.LogWarning("[ExploreMapUI] Energy Text is not assigned (optional).");
-        else
-            Debug.Log("[ExploreMapUI] Energy Text is assigned.");
             
         if (chapterText == null)
             Debug.LogWarning("[ExploreMapUI] Chapter Text is not assigned (optional).");
-        else
-            Debug.Log("[ExploreMapUI] Chapter Text is assigned.");
             
         if (locationText == null)
             Debug.LogWarning("[ExploreMapUI] Location Text is not assigned (optional).");
-        else
-            Debug.Log("[ExploreMapUI] Location Text is assigned.");
             
         if (statusText == null)
             Debug.LogWarning("[ExploreMapUI] Status Text is not assigned (optional).");
-        else
-            Debug.Log("[ExploreMapUI] Status Text is assigned.");
             
         // Map controls
         if (cameraController == null)
             Debug.LogWarning("[ExploreMapUI] Camera Controller is not assigned!");
-        else
-            Debug.Log("[ExploreMapUI] Camera Controller is assigned.");
     }
     
     private void SetupButtonListeners()
     {
-        Debug.Log("[ExploreMapUI] Setting up button listeners...");
-        
         if (returnToHomeBaseButton != null)
         {
             returnToHomeBaseButton.onClick.AddListener(OnReturnToHomeBaseClicked);
-            Debug.Log("[ExploreMapUI] Return to HomeBase button listener added.");
         }
         
         if (saveAndQuitButton != null)
         {
             saveAndQuitButton.onClick.AddListener(OnSaveAndQuitClicked);
-            Debug.Log("[ExploreMapUI] Save and quit button listener added.");
         }
         
         if (restartButton != null)
         {
             restartButton.onClick.AddListener(OnRestartClicked);
-            Debug.Log("[ExploreMapUI] Restart button listener added.");
         }
         
         // Map control buttons
@@ -140,8 +113,6 @@ public class ExploreMapUI : MonoBehaviour
         {
             moveToTileButton.onClick.AddListener(OnMoveToTileClicked);
         }
-        
-        Debug.Log("[ExploreMapUI] Button listeners set up complete.");
     }
     
     private void SetupTileSelectionEvents()
@@ -157,7 +128,6 @@ public class ExploreMapUI : MonoBehaviour
             tilemapInteraction.OnTileSelected += OnTileSelected;
             tilemapInteraction.OnTileHovered += OnTileHovered;
             tilemapInteraction.OnTileUnhovered += OnTileUnhovered;
-            Debug.Log("[ExploreMapUI] Subscribed to tilemap interaction manager");
         }
         else
         {
@@ -167,8 +137,6 @@ public class ExploreMapUI : MonoBehaviour
     
     private void UpdateUI()
     {
-        Debug.Log("[ExploreMapUI] Updating UI...");
-        
         // Update energy display
         if (energyText != null && EnergyManager.Instance != null)
         {
@@ -195,8 +163,6 @@ public class ExploreMapUI : MonoBehaviour
         
         // Update tile info panel
         UpdateTileInfoPanel();
-        
-        Debug.Log("[ExploreMapUI] UI updated.");
     }
     
     private void UpdateTileInfoPanel()
@@ -228,6 +194,7 @@ public class ExploreMapUI : MonoBehaviour
     // Tile Selection Events
     private void OnTileSelected(Vector3Int gridPosition, TileBase tileData)
     {
+        Debug.Log($"[ExploreMapUI] Tile selected at {gridPosition}");
         selectedTilePosition = gridPosition;
         selectedTileData = tileData;
         UpdateTileInfoPanel();
@@ -236,11 +203,13 @@ public class ExploreMapUI : MonoBehaviour
     
     private void OnTileHovered(Vector3Int gridPosition, TileBase tileData)
     {
+        Debug.Log($"[ExploreMapUI] Tile hovered at {gridPosition}");
         ShowStatusMessage($"Hovering over tile at {gridPosition}");
     }
     
     private void OnTileUnhovered()
     {
+        Debug.Log("[ExploreMapUI] Tile unhovered");
         ShowStatusMessage("Exploring");
     }
     
@@ -310,7 +279,6 @@ public class ExploreMapUI : MonoBehaviour
         {
             statusText.text = $"Status: {message}";
         }
-        Debug.Log($"[ExploreMapUI] Status: {message}");
     }
     
     // Navigation Methods
