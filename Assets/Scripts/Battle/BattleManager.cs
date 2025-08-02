@@ -90,24 +90,51 @@ public class BattleManager : MonoBehaviour
             var basicDefend = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Basic Defend.asset");
             var basicHeal = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Basic Heal.asset");
             var basicEnergy = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Basic Energy.asset");
+            
+            // Load uncommon cards
+            var doubleAttack = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Double Attack.asset");
+            var shieldBlock = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Shield Block.asset");
+            
+            // Load rare cards
+            var energyBurst = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Energy Burst.asset");
+            var massHeal = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Mass Heal.asset");
             #else
             // For builds, we'll need to use Resources.Load or assign cards manually
             var basicAttack = Resources.Load<CardSO>("Cards/Basic Attack");
             var basicDefend = Resources.Load<CardSO>("Cards/Basic Defend");
             var basicHeal = Resources.Load<CardSO>("Cards/Basic Heal");
             var basicEnergy = Resources.Load<CardSO>("Cards/Basic Energy");
+            
+            // Load uncommon cards
+            var doubleAttack = Resources.Load<CardSO>("Cards/Double Attack");
+            var shieldBlock = Resources.Load<CardSO>("Cards/Shield Block");
+            
+            // Load rare cards
+            var energyBurst = Resources.Load<CardSO>("Cards/Energy Burst");
+            var massHeal = Resources.Load<CardSO>("Cards/Mass Heal");
             #endif
             
+            // Add basic cards (common)
             if (basicAttack != null) deck.Add(basicAttack);
             if (basicDefend != null) deck.Add(basicDefend);
             if (basicHeal != null) deck.Add(basicHeal);
             if (basicEnergy != null) deck.Add(basicEnergy);
             
-            // Add duplicates for a proper deck
-            for (int i = 0; i < 3; i++)
+            // Add uncommon cards (at least 2)
+            if (doubleAttack != null) deck.Add(doubleAttack);
+            if (shieldBlock != null) deck.Add(shieldBlock);
+            if (doubleAttack != null) deck.Add(doubleAttack); // Add another copy for more variety
+            
+            // Add rare cards (at least 1)
+            if (energyBurst != null) deck.Add(energyBurst);
+            if (massHeal != null) deck.Add(massHeal);
+            
+            // Add more duplicates for a proper deck size
+            for (int i = 0; i < 2; i++)
             {
                 if (basicAttack != null) deck.Add(basicAttack);
                 if (basicDefend != null) deck.Add(basicDefend);
+                if (basicHeal != null) deck.Add(basicHeal);
             }
         }
         
