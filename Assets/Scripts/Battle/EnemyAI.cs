@@ -13,7 +13,7 @@ public class EnemyAI : MonoBehaviour
 
     public void TakeTurn(PlayerStats player)
     {
-        player.TakeDamage(NextIntentDamage);
+        // Note: Damage is now handled by BattleManager at end of turn
         ShowIntent();
     }
 

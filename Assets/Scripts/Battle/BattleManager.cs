@@ -35,6 +35,9 @@ public class BattleManager : MonoBehaviour
     public Button drawButton;
     public Button infoButton;
     
+    [Header("Celebration UI")]
+    public BattleCelebrationUI celebrationUI;
+    
     [Header("Battle State")]
     public List<CardSO> deck = new List<CardSO>();
     public List<CardSO> discardPile = new List<CardSO>();
@@ -51,6 +54,11 @@ public class BattleManager : MonoBehaviour
     private bool isPlayerTurn = true;
     private CardUI draggedCard;
     private CardUI selectedCard;
+    
+    // End-of-turn HP resolution
+    private int pendingPlayerDamage = 0;
+    private int pendingPlayerHealing = 0;
+    private int pendingEnemyDamage = 0;
 
     void Start()
     {
@@ -61,6 +69,12 @@ public class BattleManager : MonoBehaviour
         if (handLayout == null)
         {
             Debug.LogError("[BattleManager] HandAreaLayout is not assigned! Please assign it in the inspector.");
+        }
+        
+        // Setup celebration UI
+        if (celebrationUI != null)
+        {
+            celebrationUI.OnCelebrationComplete += OnCelebrationComplete;
         }
         
         StartPlayerTurn();
@@ -375,6 +389,9 @@ public class BattleManager : MonoBehaviour
     {
         if (!isPlayerTurn) return false;
         
+        // Check if celebration is active
+        if (celebrationUI != null && celebrationUI.IsCelebrating) return false;
+        
         if (currentEnergy >= card.energyCost)
         {
             currentEnergy -= card.energyCost;
@@ -464,8 +481,8 @@ public class BattleManager : MonoBehaviour
     {
         if (card.cardType == CardType.Fight)
         {
-            enemy.TakeDamage(card.basePower);
-            Debug.Log($"Dealt {card.basePower} damage to enemy!");
+            pendingEnemyDamage += card.basePower;
+            Debug.Log($"Queued {card.basePower} damage to enemy!");
         }
         else if (card.cardType == CardType.Explore)
         {
@@ -473,8 +490,8 @@ public class BattleManager : MonoBehaviour
         }
         else if (card.cardType == CardType.Water)
         {
-            player.Heal(card.baseHealing);
-            Debug.Log($"Healed {card.baseHealing} HP!");
+            pendingPlayerHealing += card.baseHealing;
+            Debug.Log($"Queued {card.baseHealing} healing!");
         }
         else if (card.cardType == CardType.Energy)
         {
@@ -490,24 +507,28 @@ public class BattleManager : MonoBehaviour
     {
         if (!isPlayerTurn) return;
         
+        // Check if celebration is active
+        if (celebrationUI != null && celebrationUI.IsCelebrating) return;
+        
         isPlayerTurn = false;
         Debug.Log("Player turn ended. Enemy turn starting...");
         
+        // Resolve pending HP changes from player's cards
+        ResolvePendingHPChanges();
+        
+        // Check for immediate victory/defeat after player's cards
+        if (CheckForBattleEnd()) return;
+        
         // Enemy turn
+        pendingPlayerDamage += enemy.NextIntentDamage;
         enemy.TakeTurn(player);
         UpdateTopBar();
         
+        // Resolve enemy damage at end of turn
+        ResolvePendingHPChanges();
+        
         // Check for game over
-        if (player.CurrentHP <= 0)
-        {
-            Debug.Log("Game Over! Player defeated!");
-            return;
-        }
-        if (enemy.CurrentHP <= 0)
-        {
-            Debug.Log("Victory! Enemy defeated!");
-            return;
-        }
+        if (CheckForBattleEnd()) return;
         
         // Start next round
         currentRound++;
@@ -535,5 +556,82 @@ public class BattleManager : MonoBehaviour
     void ShowBattleInfo()
     {
         Debug.Log($"Battle Info - Round: {currentRound}, Cards in deck: {deck.Count}, Cards in discard: {discardPile.Count}");
+    }
+    
+    private void ResolvePendingHPChanges()
+    {
+        // Resolve enemy damage
+        if (pendingEnemyDamage > 0)
+        {
+            enemy.TakeDamage(pendingEnemyDamage);
+            Debug.Log($"Resolved {pendingEnemyDamage} damage to enemy!");
+            pendingEnemyDamage = 0;
+        }
+        
+        // Resolve player healing
+        if (pendingPlayerHealing > 0)
+        {
+            player.Heal(pendingPlayerHealing);
+            Debug.Log($"Resolved {pendingPlayerHealing} healing to player!");
+            pendingPlayerHealing = 0;
+        }
+        
+        // Resolve player damage
+        if (pendingPlayerDamage > 0)
+        {
+            player.TakeDamage(pendingPlayerDamage);
+            Debug.Log($"Resolved {pendingPlayerDamage} damage to player!");
+            pendingPlayerDamage = 0;
+        }
+        
+        UpdateTopBar();
+    }
+    
+    private bool CheckForBattleEnd()
+    {
+        if (player.CurrentHP <= 0)
+        {
+            Debug.Log("Game Over! Player defeated!");
+            ShowDefeat();
+            return true;
+        }
+        if (enemy.CurrentHP <= 0)
+        {
+            Debug.Log("Victory! Enemy defeated!");
+            ShowVictory();
+            return true;
+        }
+        return false;
+    }
+    
+    private void ShowVictory()
+    {
+        if (celebrationUI != null)
+        {
+            celebrationUI.ShowVictory();
+        }
+        else
+        {
+            Debug.Log("Victory! Enemy defeated!");
+        }
+    }
+    
+    private void ShowDefeat()
+    {
+        if (celebrationUI != null)
+        {
+            celebrationUI.ShowDefeat();
+        }
+        else
+        {
+            Debug.Log("Game Over! Player defeated!");
+        }
+    }
+    
+    private void OnCelebrationComplete()
+    {
+        // Handle what happens after celebration (e.g., return to map, restart battle, etc.)
+        Debug.Log("Celebration complete. Battle ended.");
+        // You can add scene transition logic here
     }
 }
