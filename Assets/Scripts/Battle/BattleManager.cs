@@ -54,26 +54,16 @@ public class BattleManager : MonoBehaviour
 
     void Start()
     {
-        Debug.Log("[BattleManager] Start() called!");
-        
         SetupUI();
-        Debug.Log("[BattleManager] SetupUI() completed");
-        
         InitializeDeck();
-        Debug.Log("[BattleManager] InitializeDeck() completed");
         
         // Check if hand layout is connected
         if (handLayout == null)
         {
             Debug.LogError("[BattleManager] HandAreaLayout is not assigned! Please assign it in the inspector.");
         }
-        else
-        {
-            Debug.Log("[BattleManager] HandAreaLayout is connected");
-        }
         
         StartPlayerTurn();
-        Debug.Log("[BattleManager] StartPlayerTurn() completed");
     }
 
     void SetupUI()
@@ -91,13 +81,9 @@ public class BattleManager : MonoBehaviour
 
     void InitializeDeck()
     {
-        Debug.Log("[BattleManager] Initializing deck...");
-        
         // Load some basic cards for testing
         if (deck.Count == 0)
         {
-            Debug.Log("[BattleManager] Loading cards from Resources...");
-            
             // Load cards using AssetDatabase (works in editor)
             #if UNITY_EDITOR
             var basicAttack = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Basic Attack.asset");
@@ -112,11 +98,6 @@ public class BattleManager : MonoBehaviour
             var basicEnergy = Resources.Load<CardSO>("Cards/Basic Energy");
             #endif
             
-            Debug.Log($"[BattleManager] Basic Attack loaded: {basicAttack != null}");
-            Debug.Log($"[BattleManager] Basic Defend loaded: {basicDefend != null}");
-            Debug.Log($"[BattleManager] Basic Heal loaded: {basicHeal != null}");
-            Debug.Log($"[BattleManager] Basic Energy loaded: {basicEnergy != null}");
-            
             if (basicAttack != null) deck.Add(basicAttack);
             if (basicDefend != null) deck.Add(basicDefend);
             if (basicHeal != null) deck.Add(basicHeal);
@@ -128,12 +109,6 @@ public class BattleManager : MonoBehaviour
                 if (basicAttack != null) deck.Add(basicAttack);
                 if (basicDefend != null) deck.Add(basicDefend);
             }
-            
-            Debug.Log($"[BattleManager] Deck initialized with {deck.Count} cards");
-        }
-        else
-        {
-            Debug.Log($"[BattleManager] Deck already has {deck.Count} cards");
         }
         
         ShuffleDeck();
@@ -158,16 +133,12 @@ public class BattleManager : MonoBehaviour
         enemy.ShowIntent();
         UpdateTopBar();
         UpdateEnemyArea();
-        
-        Debug.Log($"Player turn started. Energy: {currentEnergy}");
     }
 
     public void DrawHand()
     {
-        Debug.Log($"[BattleManager] Drawing hand... Cards in deck: {deck.Count}");
         ClearHand();
         int cardsToDraw = Mathf.Min(maxHandSize, deck.Count);
-        Debug.Log($"[BattleManager] Drawing {cardsToDraw} cards");
         
         for (int i = 0; i < cardsToDraw; i++)
         {
@@ -176,7 +147,6 @@ public class BattleManager : MonoBehaviour
                 CardSO card = deck[0];
                 deck.RemoveAt(0);
                 CreateCardInHand(card);
-                Debug.Log($"[BattleManager] Created card in hand: {card.cardName}");
             }
         }
         
@@ -189,8 +159,6 @@ public class BattleManager : MonoBehaviour
 
     void CreateCardInHand(CardSO card)
     {
-        Debug.Log($"[BattleManager] Creating card in hand: {card.cardName}");
-        
         if (cardPrefab == null)
         {
             Debug.LogError("[BattleManager] Card prefab is null!");
@@ -203,7 +171,6 @@ public class BattleManager : MonoBehaviour
             return;
         }
         
-        Debug.Log($"[BattleManager] Creating card in hand area: {handArea?.name}");
         var cardGO = Instantiate(cardPrefab, handArea);
         
         // Test if the GameObject has the right components
@@ -227,8 +194,6 @@ public class BattleManager : MonoBehaviour
             {
                 Debug.LogWarning("[BattleManager] HandAreaLayout not assigned!");
             }
-            
-            Debug.Log($"[BattleManager] CardUI initialized for {card.cardName}");
         }
         else
         {
@@ -238,18 +203,11 @@ public class BattleManager : MonoBehaviour
 
     public void DrawCard()
     {
-        Debug.Log($"[BattleManager] Draw button pressed. Cards in deck: {deck.Count}");
-        
         if (deck.Count > 0)
         {
             CardSO card = deck[0];
             deck.RemoveAt(0);
             CreateCardInHand(card);
-            Debug.Log($"Drew card: {card.cardName}");
-        }
-        else
-        {
-            Debug.Log("No cards left in deck!");
         }
     }
 
@@ -305,8 +263,6 @@ public class BattleManager : MonoBehaviour
 
     void HandleCardDragEnded(CardUI cardUI)
     {
-        Debug.Log($"[BattleManager] Ended dragging card: {cardUI.CardData.cardName}");
-        
         // Hide hand area highlight
         if (handAreaHighlight != null)
         {
@@ -326,12 +282,7 @@ public class BattleManager : MonoBehaviour
         // Check if card was dropped over the center play area
         if (IsCardOverPlayArea(cardUI))
         {
-            Debug.Log($"[BattleManager] Card {cardUI.CardData.cardName} dropped over play area - attempting to play");
             TryPlayCard(cardUI.CardData);
-        }
-        else
-        {
-            Debug.Log("[BattleManager] Card dropped outside play area - no action taken");
         }
         
         draggedCard = null;
@@ -355,7 +306,6 @@ public class BattleManager : MonoBehaviour
         
         // Use the current mouse position
         Vector2 mousePosition = Input.mousePosition;
-        Debug.Log($"[BattleManager] Mouse position: {mousePosition}");
         
         // Convert screen position to local position in play area
         Vector2 localPoint;
@@ -365,12 +315,8 @@ public class BattleManager : MonoBehaviour
             return false;
         }
         
-        Debug.Log($"[BattleManager] Local point in play area: {localPoint}");
-        Debug.Log($"[BattleManager] Play area rect: {playAreaRect.rect}");
-        
         // Check if the point is within the play area bounds
         bool isOver = playAreaRect.rect.Contains(localPoint);
-        Debug.Log($"[BattleManager] Mouse over play area: {isOver}");
         return isOver;
     }
 

@@ -58,13 +58,18 @@ public class HandAreaLayout : MonoBehaviour
         {
             cards.Remove(card);
             needsUpdate = true;
+            
+            // Update positions for remaining cards
+            if (cards.Count > 0)
+            {
+                UpdateCardPositions();
+            }
         }
     }
     
     [ContextMenu("Refresh Layout")]
     public void RefreshLayout()
     {
-        Debug.Log("[HandAreaLayout] Manual refresh triggered");
         hasCheckedForCards = false; // Reset the flag
         RefreshCardList();
         needsUpdate = true;
@@ -74,21 +79,15 @@ public class HandAreaLayout : MonoBehaviour
     {
         if (cards.Count == 0) return;
         
-        Debug.Log($"[HandAreaLayout] Updating positions for {cards.Count} cards");
-        Debug.Log($"[HandAreaLayout] Card spacing: {cardSpacing}, Card width: {cardWidth}");
-        
         // Use a simpler approach - just space them evenly
         float totalWidth = cards.Count * cardSpacing;
         float startX = -totalWidth / 2f + cardSpacing / 2f;
-        
-        Debug.Log($"[HandAreaLayout] Total width: {totalWidth}, Start X: {startX}");
         
         for (int i = 0; i < cards.Count; i++)
         {
             if (cards[i] == null) continue;
             
             Vector2 targetPosition = new Vector2(startX + i * cardSpacing, verticalOffset);
-            Debug.Log($"[HandAreaLayout] Card {i}: {cards[i].name} -> Position: {targetPosition}");
             
             if (animateOnChange)
             {
@@ -105,17 +104,33 @@ public class HandAreaLayout : MonoBehaviour
     
     private System.Collections.IEnumerator AnimateCardToPosition(RectTransform card, Vector2 targetPosition)
     {
+        // Check if card is null before starting animation
+        if (card == null)
+        {
+            yield break;
+        }
+        
         Vector2 startPosition = card.anchoredPosition;
         float elapsed = 0f;
         
         while (elapsed < 1f)
         {
+            // Check if card is still valid before each frame
+            if (card == null)
+            {
+                yield break;
+            }
+            
             elapsed += Time.deltaTime * animationSpeed;
             card.anchoredPosition = Vector2.Lerp(startPosition, targetPosition, elapsed);
             yield return null;
         }
         
-        card.anchoredPosition = targetPosition;
+        // Final check before setting final position
+        if (card != null)
+        {
+            card.anchoredPosition = targetPosition;
+        }
     }
     
     void OnTransformChildrenChanged()
@@ -129,25 +144,29 @@ public class HandAreaLayout : MonoBehaviour
         }
     }
     
+    void OnDestroy()
+    {
+        // Stop all running coroutines when the component is destroyed
+        StopAllCoroutines();
+    }
+    
+    void OnDisable()
+    {
+        // Stop all running coroutines when the component is disabled
+        StopAllCoroutines();
+    }
+    
     private void RefreshCardList()
     {
         cards.Clear();
-        Debug.Log($"[HandAreaLayout] Checking for cards in {transform.name}, children count: {transform.childCount}");
         
         foreach (Transform child in transform)
         {
-            Debug.Log($"[HandAreaLayout] Checking child: {child.name}");
             if (child.GetComponent<CardUI>() != null)
             {
                 cards.Add(child.GetComponent<RectTransform>());
-                Debug.Log($"[HandAreaLayout] Added card: {child.name}");
-            }
-            else
-            {
-                Debug.Log($"[HandAreaLayout] Child {child.name} has no CardUI component");
             }
         }
-        Debug.Log($"[HandAreaLayout] Total cards found: {cards.Count}");
         needsUpdate = true;
     }
 } 

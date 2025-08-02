@@ -49,7 +49,6 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
         Image image = GetComponent<Image>();
         if (image == null)
         {
-            Debug.LogWarning($"[CardUI] No Image component found on {gameObject.name}, adding one...");
             image = gameObject.AddComponent<Image>();
             image.color = new Color(1, 1, 1, 0); // Transparent
         }
@@ -71,7 +70,7 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
         RectTransform rectTransform = GetComponent<RectTransform>();
         if (rectTransform == null)
         {
-            Debug.LogError($"[CardUI] Missing RectTransform component!");
+            // Missing RectTransform component
         }
         
         // Remove Button component if it exists to avoid conflicts
@@ -97,7 +96,7 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
         // Test if the GameObject is active and has the right components
         if (!gameObject.activeInHierarchy)
         {
-            Debug.LogWarning($"[CardUI] Card {cardData?.cardName} is not active in hierarchy!");
+            // Card is not active in hierarchy
         }
     }
     
@@ -105,7 +104,6 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
     {
         if (cardData == null) 
         {
-            Debug.LogWarning("[CardUI] Card data is null!");
             return;
         }
         
@@ -113,39 +111,20 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
         {
             nameText.text = cardData.cardName;
         }
-        else
-        {
-            Debug.LogWarning("[CardUI] Name text component is null!");
-        }
             
         if (descriptionText != null)
         {
             descriptionText.text = cardData.description;
-            Debug.Log($"[CardUI] Set description text: {cardData.description}");
-        }
-        else
-        {
-            Debug.LogWarning("[CardUI] Description text component is null!");
         }
             
         if (energyCostText != null)
         {
             energyCostText.text = cardData.energyCost.ToString();
-            Debug.Log($"[CardUI] Set energy cost text: {cardData.energyCost}");
-        }
-        else
-        {
-            Debug.LogWarning("[CardUI] Energy cost text component is null!");
         }
             
         if (powerText != null)
         {
             powerText.text = cardData.basePower.ToString();
-            Debug.Log($"[CardUI] Set power text: {cardData.basePower}");
-        }
-        else
-        {
-            Debug.LogWarning("[CardUI] Power text component is null!");
         }
             
         // Assign card image based on rarity if not already set
@@ -177,8 +156,6 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
     
     private void OnCardClicked()
     {
-        Debug.Log($"[CardUI] Card clicked: {cardData?.cardName}");
-        
         // Add a quick visual feedback for the click
         StartCoroutine(ClickFeedback());
         
@@ -200,30 +177,22 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
         // Only handle clicks if we're not dragging
         if (!isDragging)
         {
-            Debug.Log($"[CardUI] Pointer click (not dragging) for {cardData?.cardName}");
             OnCardClicked();
-        }
-        else
-        {
-            Debug.Log($"[CardUI] Ignoring click during drag for {cardData?.cardName}");
         }
     }
     
-        public void OnPointerEnter(PointerEventData eventData)
+            public void OnPointerEnter(PointerEventData eventData)
     {
-        Debug.Log($"[CardUI] Pointer entered {cardData?.cardName}");
         // Optional: Add hover effect
     }
-
+    
     public void OnPointerExit(PointerEventData eventData)
     {
-        Debug.Log($"[CardUI] Pointer exited {cardData?.cardName}");
         // Optional: Remove hover effect
     }
     
     public void OnBeginDrag(PointerEventData eventData)
     {
-        Debug.Log($"[CardUI] Begin drag for {cardData?.cardName}");
         isDragging = true;
         canvasGroup.alpha = 0.6f;
         canvasGroup.blocksRaycasts = false;
@@ -238,7 +207,6 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
     
     public void OnEndDrag(PointerEventData eventData)
     {
-        Debug.Log($"[CardUI] End drag for {cardData?.cardName}");
         isDragging = false;
         canvasGroup.alpha = 1f;
         canvasGroup.blocksRaycasts = true;
@@ -248,30 +216,21 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
     
     public void SetSelected(bool selected)
     {
-        Debug.Log($"[CardUI] SetSelected called for {cardData?.cardName}: {selected}");
-        
         isSelected = selected;
         
         if (selectionHighlight != null)
         {
             selectionHighlight.gameObject.SetActive(selected);
-            Debug.Log($"[CardUI] Selection highlight set to: {selected}");
-        }
-        else
-        {
-            Debug.LogWarning($"[CardUI] Selection highlight is null for {cardData?.cardName}");
         }
         
         // Add visual feedback for selection
         if (selected)
         {
             transform.localScale = originalScale * 1.05f; // Slight scale up when selected
-            Debug.Log($"[CardUI] Card scaled up to: {transform.localScale}");
         }
         else
         {
             transform.localScale = originalScale;
-            Debug.Log($"[CardUI] Card scaled back to: {transform.localScale}");
         }
     }
     
@@ -288,8 +247,6 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
             {
                 cardImage.color = new Color(0.7f, 0.7f, 0.7f, 1f); // Slightly dimmed
             }
-            
-            Debug.Log($"[CardUI] Card {cardData?.cardName} marked as played");
         }
     }
     
