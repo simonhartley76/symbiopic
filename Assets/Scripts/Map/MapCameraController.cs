@@ -142,7 +142,7 @@ public class MapCameraController : MonoBehaviour
     public void CenterOnMap()
     {
         // Find the tilemap and center on it
-        var tilemap = FindObjectOfType<Tilemap>();
+        var tilemap = FindFirstObjectByType<Tilemap>();
         if (tilemap != null)
         {
             Bounds tilemapBounds = tilemap.localBounds;

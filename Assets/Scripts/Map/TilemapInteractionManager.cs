@@ -29,7 +29,6 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
     private bool isSelected = false;
     private Color originalTileColor;
     private Vector3Int lastHoverPosition;
-    private bool wasHovering = false;
     
     public event Action<Vector3Int, TileBase> OnTileSelected;
     public event Action<Vector3Int, TileBase> OnTileHovered;
@@ -156,7 +155,7 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
         Debug.Log("[TilemapInteractionManager] Checking for blocking UI elements...");
         
         // Find all UI elements with RaycastTarget enabled
-        var uiElements = FindObjectsOfType<UnityEngine.UI.Graphic>();
+        var uiElements = FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.None);
         int blockingCount = 0;
         
         foreach (var uiElement in uiElements)
@@ -455,6 +454,43 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
                 else
                 {
                     Debug.LogError("[TilemapInteractionManager] No BoxCollider2D found!");
+                }
+            }
+        }
+        
+        // Handle hover detection
+        if (mapCamera != null && grid != null && tilemap != null)
+        {
+            Vector3 mouseWorldPos = mapCamera.ScreenToWorldPoint(Input.mousePosition);
+            mouseWorldPos.z = 0;
+            Vector3Int currentHoverPosition = grid.WorldToCell(mouseWorldPos);
+            
+            // Check if mouse is over a tile
+            if (tilemap.HasTile(currentHoverPosition))
+            {
+                // If we're hovering over a different tile than before
+                if (currentHoverPosition != lastHoverPosition)
+                {
+                    // Trigger unhover event for previous tile
+                    if (lastHoverPosition != Vector3Int.zero)
+                    {
+                        OnTileUnhovered?.Invoke();
+                    }
+                    
+                    // Trigger hover event for new tile
+                    TileBase tile = tilemap.GetTile(currentHoverPosition);
+                    OnTileHovered?.Invoke(currentHoverPosition, tile);
+                    
+                    lastHoverPosition = currentHoverPosition;
+                }
+            }
+            else
+            {
+                // Mouse is not over any tile
+                if (lastHoverPosition != Vector3Int.zero)
+                {
+                    OnTileUnhovered?.Invoke();
+                    lastHoverPosition = Vector3Int.zero;
                 }
             }
         }

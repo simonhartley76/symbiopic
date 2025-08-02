@@ -7,9 +7,6 @@ using System.Collections.Generic;
 /// </summary>
 public class MapSetupOptimizer : MonoBehaviour
 {
-    [Header("Manual Fix Instructions")]
-    [SerializeField] private bool showInstructions = true;
-    
     [ContextMenu("Show Manual Fix Instructions")]
     public void ShowManualFixInstructions()
     {
