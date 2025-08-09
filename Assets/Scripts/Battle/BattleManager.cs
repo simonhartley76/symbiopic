@@ -37,6 +37,7 @@ public class BattleManager : MonoBehaviour
     
     [Header("Celebration UI")]
     public BattleCelebrationUI celebrationUI;
+    public BattleEndUI battleEndUI; // optional: used to show Return to Map on draw
     
     [Header("Battle State")]
     public List<CardSO> deck = new List<CardSO>();
@@ -64,6 +65,9 @@ public class BattleManager : MonoBehaviour
     {
         SetupUI();
         InitializeDeck();
+
+        // Initialize enemy and apply pending reward context
+        InitializeEnemyAndContext();
         
         // Check if hand layout is connected
         if (handLayout == null)
@@ -78,6 +82,35 @@ public class BattleManager : MonoBehaviour
         }
         
         StartPlayerTurn();
+    }
+
+    private void InitializeEnemyAndContext()
+    {
+        // Randomize enemy HP and intent for variety
+        if (enemy != null)
+        {
+            enemy.MaxHP = Random.Range(18, 28);
+            enemy.CurrentHP = enemy.MaxHP;
+            enemy.NextIntentDamage = Random.Range(4, 9);
+        }
+
+        // Apply pending reward to player deck immediately if it's a card,
+        // but only grant ownership upon victory; we stage it as a temporary add.
+        var reward = BattleContext.GetPendingReward();
+        if (reward.Type == BattleContext.RewardType.Card)
+        {
+            var card = BattleContext.TryResolveCardByName(reward.Name);
+            if (card != null)
+            {
+                // Add an extra copy of the reward card to the deck for this battle
+                deck.Add(card);
+                Debug.Log($"[BattleManager] Staged reward card '{card.cardName}' into battle deck.");
+            }
+        }
+        else if (reward.Type == BattleContext.RewardType.Fungus)
+        {
+            Debug.Log($"[BattleManager] Pending fungus reward '{reward.Name}'. Will grant on victory.");
+        }
     }
 
     void SetupUI()
@@ -598,10 +631,44 @@ public class BattleManager : MonoBehaviour
         if (enemy.CurrentHP <= 0)
         {
             Debug.Log("Victory! Enemy defeated!");
+            GrantPendingRewardToPlayer();
             ShowVictory();
             return true;
         }
+        // Draw condition: no energy and no cards left in deck and hand
+        bool noEnergy = currentEnergy <= 0;
+        bool noCardsLeft = deck.Count == 0 && handArea != null && handArea.childCount == 0;
+        if (noEnergy && noCardsLeft)
+        {
+            Debug.Log("Battle ended in a draw. No energy and no cards remaining.");
+            if (battleEndUI != null)
+            {
+                battleEndUI.ShowReturnButton(true);
+            }
+            return true;
+        }
         return false;
+    }
+
+    private void GrantPendingRewardToPlayer()
+    {
+        var reward = BattleContext.GetPendingReward();
+        if (reward.Type == BattleContext.RewardType.Card)
+        {
+            var card = BattleContext.TryResolveCardByName(reward.Name);
+            if (card != null && PlayerDeckManager.Instance != null)
+            {
+                PlayerDeckManager.Instance.AddAvailableCard(card);
+                Debug.Log($"[BattleManager] Granted reward card '{card.cardName}' to player's collection.");
+            }
+        }
+        else if (reward.Type == BattleContext.RewardType.Fungus)
+        {
+            // If there is a fungus inventory system available, grant there; for now just log
+            Debug.Log($"[BattleManager] Granted fungus reward '{reward.Name}' to player (stub).");
+        }
+
+        BattleContext.Clear();
     }
     
     private void ShowVictory()

@@ -14,5 +14,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/05_ExploreMap.unity
     guid: 90131f9e39637694cbc56907b040af84
+  - enabled: 1
+    path: Assets/Scenes/09_CardBattle.unity
+    guid: 184a807c3facd18449be909f4e514f2c
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

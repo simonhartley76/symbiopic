@@ -22,6 +22,7 @@ public class MapTileInfoUI : MonoBehaviour
     [SerializeField] private string battleSceneName = "09_CardBattle";
 
     private string selectedRewardDescription = string.Empty;
+    private bool selectedRewardIsCard = true;
 
     public System.Action OnOpened;
     public System.Action OnClosed;
@@ -131,6 +132,7 @@ public class MapTileInfoUI : MonoBehaviour
 
         // Pick a random reward to preview
         bool showCard = Random.value > 0.5f;
+        selectedRewardIsCard = showCard;
         if (showCard)
         {
             string card = PossibleCardRewards[Random.Range(0, PossibleCardRewards.Length)];
@@ -162,8 +164,21 @@ public class MapTileInfoUI : MonoBehaviour
     private void OnGoToBattle()
     {
         Debug.Log("[MapTileInfoUI] Go To Battle clicked");
-        // Optionally, persist context (selectedRewardDescription, tile position) via a static carrier
-        // For now, we just load the battle scene directly.
+        // Persist selected reward to the battle context
+        if (!string.IsNullOrEmpty(selectedRewardDescription))
+        {
+            if (selectedRewardIsCard)
+            {
+                // Extract name after "Card: "
+                string name = selectedRewardDescription.Replace("Card: ", "");
+                BattleContext.SetCardReward(name);
+            }
+            else
+            {
+                string name = selectedRewardDescription.Replace("Fungus: ", "");
+                BattleContext.SetFungusReward(name);
+            }
+        }
         if (!string.IsNullOrEmpty(battleSceneName))
         {
             SceneManager.LoadScene(battleSceneName);
