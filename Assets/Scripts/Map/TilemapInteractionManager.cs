@@ -20,6 +20,12 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
     [SerializeField] private Color selectedColor = Color.yellow;
     [SerializeField] private Color hoverColor = Color.cyan;
     [SerializeField] private GameObject selectionIndicator;
+    [Tooltip("Additional Z rotation (degrees) to align the outline with your hex orientation (pointy vs flat).")]
+    [SerializeField] private float selectionRotationOffsetDegrees = 30f;
+    [Tooltip("Optional fine-tune offset if the indicator looks slightly shifted.")]
+    [SerializeField] private Vector3 selectionPositionOffset = Vector3.zero;
+    [Tooltip("Uniform scale multiplier to fine-tune fit vs the tile visuals.")]
+    [SerializeField] private float selectionScaleMultiplier = 1f;
     
     [Header("Tile Information")]
     [SerializeField] private TileBase[] tileTypes;
@@ -197,20 +203,27 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
             Debug.Log($"[TilemapInteractionManager] Created hexagonal selection indicator with sprite: {renderer.sprite}, color: {renderer.color}, sorting order: {renderer.sortingOrder}");
         }
         
-        // Scale the selection indicator to match the grid cell size
+        // Scale the selection indicator to match the grid cell size exactly
         if (grid != null)
         {
-            Vector3 cellSize = grid.cellSize;
-            Vector3 gridScale = grid.transform.localScale;
-            // For hex cells, use the inscribed circle radius (about 87% of the cell size)
-            float scale = Mathf.Min(cellSize.x, cellSize.y) * 0.87f * Mathf.Min(gridScale.x, gridScale.y);
-            selectionIndicator.transform.localScale = new Vector3(scale, scale, 1f);
-            
-            // Match the grid's rotation to align with hex tiles
-            selectionIndicator.transform.rotation = grid.transform.rotation;
-            
-            Debug.Log($"[TilemapInteractionManager] Scaled hexagonal selection indicator to {scale} (cell size: {cellSize}, grid scale: {gridScale})");
-            Debug.Log($"[TilemapInteractionManager] Set rotation to match grid: {grid.transform.rotation}");
+            var sr = selectionIndicator.GetComponent<SpriteRenderer>();
+            if (sr != null && sr.sprite != null)
+            {
+                Vector2 spriteSizeWorld = sr.sprite.bounds.size; // size in world units when scale = 1
+                Vector3 cellSize = grid.cellSize;
+                Vector3 gridScale = grid.transform.localScale;
+                // Compensate for grid scale
+                float targetWidth = cellSize.x * gridScale.x;
+                float targetHeight = cellSize.y * gridScale.y;
+                float scaleX = (spriteSizeWorld.x > 0f) ? targetWidth / spriteSizeWorld.x : 1f;
+                float scaleY = (spriteSizeWorld.y > 0f) ? targetHeight / spriteSizeWorld.y : 1f;
+                selectionIndicator.transform.localScale = new Vector3(scaleX, scaleY, 1f) * selectionScaleMultiplier;
+
+                // Align by setting local rotation (so inspector offset is honored)
+                selectionIndicator.transform.localRotation = Quaternion.Euler(0f, 0f, selectionRotationOffsetDegrees);
+
+                Debug.Log($"[TilemapInteractionManager] Scaled hex indicator to cell size. Sprite:{spriteSizeWorld} -> Target:{targetWidth:F3},{targetHeight:F3} Scale:{scaleX:F3},{scaleY:F3}");
+            }
         }
         
         // Ensure it's initially disabled
@@ -282,6 +295,8 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
     {
         Debug.Log($"[TilemapInteractionManager] OnPointerClick called! Event received.");
         
+        // Note: We do not early-return here on UI; UI will consume its own clicks.
+        
         // Check if UI is blocking the event
         if (EventSystem.current != null)
         {
@@ -350,8 +365,11 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
     
     void Update()
     {
+        // Avoid stealing clicks from clickable UI only (allow info panel background overlay to exist)
+        bool isPointerOverClickableUI = IsPointerOverClickableUI(Input.mousePosition);
+
         // Fallback: Check for mouse clicks if pointer events aren't working
-        if (Input.GetMouseButtonDown(0))
+        if (!isPointerOverClickableUI && Input.GetMouseButtonDown(0))
         {
             Debug.Log("[TilemapInteractionManager] Mouse button down detected!");
             
@@ -458,8 +476,8 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
             }
         }
         
-        // Handle hover detection
-        if (mapCamera != null && grid != null && tilemap != null)
+        // Handle hover detection (skip when pointer is over UI)
+        if (!isPointerOverClickableUI && mapCamera != null && grid != null && tilemap != null)
         {
             Vector3 mouseWorldPos = mapCamera.ScreenToWorldPoint(Input.mousePosition);
             mouseWorldPos.z = 0;
@@ -530,23 +548,30 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
         // Update selection indicator position and make it visible
         if (selectionIndicator != null)
         {
-            // Use the exact cell center position
-            selectionIndicator.transform.position = worldPosition;
+            // Use the exact cell center position, plus a small optional offset
+            selectionIndicator.transform.position = worldPosition + selectionPositionOffset;
             
-            // Match the grid's rotation to align with hex tiles
-            selectionIndicator.transform.rotation = grid.transform.rotation;
+            // Apply local rotation only (avoid double-rotation with grid)
+            selectionIndicator.transform.localRotation = Quaternion.Euler(0f, 0f, selectionRotationOffsetDegrees);
             selectionIndicator.SetActive(true);
             
-                         // Update the scale to match the grid cell size (accounting for grid scale)
-             if (grid != null)
-             {
-                 Vector3 cellSize = grid.cellSize;
-                 Vector3 gridScale = grid.transform.localScale;
-                 // For hex cells, use the inscribed circle radius (about 87% of the cell size)
-                 float scale = Mathf.Min(cellSize.x, cellSize.y) * 0.87f * Mathf.Min(gridScale.x, gridScale.y);
-                 selectionIndicator.transform.localScale = new Vector3(scale, scale, 1f);
-                 Debug.Log($"[TilemapInteractionManager] Updated hexagonal selection indicator - Position: {worldPosition}, Scale: {scale}");
-             }
+            // Update scale precisely to cell size
+            if (grid != null)
+            {
+                var sr = selectionIndicator.GetComponent<SpriteRenderer>();
+                if (sr != null && sr.sprite != null)
+                {
+                    Vector2 spriteSizeWorld = sr.sprite.bounds.size;
+                    Vector3 cellSize = grid.cellSize;
+                    Vector3 gridScale = grid.transform.localScale;
+                    float targetWidth = cellSize.x * gridScale.x;
+                    float targetHeight = cellSize.y * gridScale.y;
+                    float scaleX = (spriteSizeWorld.x > 0f) ? targetWidth / spriteSizeWorld.x : 1f;
+                    float scaleY = (spriteSizeWorld.y > 0f) ? targetHeight / spriteSizeWorld.y : 1f;
+                    selectionIndicator.transform.localScale = new Vector3(scaleX, scaleY, 1f) * selectionScaleMultiplier;
+                    Debug.Log($"[TilemapInteractionManager] Updated indicator scale to {scaleX:F3},{scaleY:F3} at position {worldPosition}");
+                }
+            }
         }
         else
         {
@@ -621,10 +646,42 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
         return tilemap.HasTile(gridPosition);
     }
 
-    // Add a fallback mouse click handler for testing
+    private bool IsPointerOverUI(Vector2 screenPosition)
+    {
+        if (EventSystem.current == null) return false;
+        // Quick check
+        if (EventSystem.current.IsPointerOverGameObject()) return true;
+        // Robust raycast check at position
+        var eventData = new PointerEventData(EventSystem.current) { position = screenPosition };
+        var results = new System.Collections.Generic.List<RaycastResult>();
+        EventSystem.current.RaycastAll(eventData, results);
+        return results.Count > 0;
+    }
+
+    private bool IsPointerOverClickableUI(Vector2 screenPosition)
+    {
+        if (EventSystem.current == null) return false;
+        var eventData = new PointerEventData(EventSystem.current) { position = screenPosition };
+        var results = new System.Collections.Generic.List<RaycastResult>();
+        EventSystem.current.RaycastAll(eventData, results);
+        for (int i = 0; i < results.Count; i++)
+        {
+            var go = results[i].gameObject;
+            if (go == null) continue;
+            // Treat any Selectable (Button/Slider/Toggle etc.) as clickable
+            if (go.GetComponent<UnityEngine.UI.Selectable>() != null)
+                return true;
+            // Also treat TMP buttons
+            if (go.GetComponent<UnityEngine.UI.Button>() != null)
+                return true;
+        }
+        return false;
+    }
+
+    // Fallback mouse handler disabled to prevent stealing UI clicks
     private void OnMouseDown()
     {
-        Debug.Log("[TilemapInteractionManager] OnMouseDown called! Mouse click detected.");
+        // Intentionally left blank. Use Update()+EventSystem for interactions.
     }
     
     // Add a test method that can be called from the inspector
@@ -678,21 +735,28 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
         
         if (selectionIndicator != null && grid != null)
         {
-            // Update scale to match current cell size
-            Vector3 cellSize = grid.cellSize;
-            float scale = Mathf.Min(cellSize.x, cellSize.y) * 0.8f;
-            selectionIndicator.transform.localScale = new Vector3(scale, scale, 1f);
-            
-            Debug.Log($"[TilemapInteractionManager] Updated selection indicator scale to {scale} (cell size: {cellSize})");
+            // Update scale to match current cell size precisely
+            var sr = selectionIndicator.GetComponent<SpriteRenderer>();
+            if (sr != null && sr.sprite != null)
+            {
+                Vector2 spriteSizeWorld = sr.sprite.bounds.size;
+                Vector3 cellSize = grid.cellSize;
+                Vector3 gridScale = grid.transform.localScale;
+                float targetWidth = cellSize.x * gridScale.x;
+                float targetHeight = cellSize.y * gridScale.y;
+                float scaleX = (spriteSizeWorld.x > 0f) ? targetWidth / spriteSizeWorld.x : 1f;
+                float scaleY = (spriteSizeWorld.y > 0f) ? targetHeight / spriteSizeWorld.y : 1f;
+                selectionIndicator.transform.localScale = new Vector3(scaleX, scaleY, 1f) * selectionScaleMultiplier;
+                Debug.Log($"[TilemapInteractionManager] Updated indicator scale to {scaleX:F3},{scaleY:F3} (cell size: {cellSize}, grid scale: {gridScale})");
+            }
             
             // Update position if there's a selected tile
             if (isSelected)
             {
                 Vector3 worldPos = GetWorldPosition(selectedTilePosition);
-                Vector3 cellSize2 = grid.cellSize;
-                worldPos += new Vector3(cellSize2.x * 0.5f, cellSize2.y * 0.5f, 0f);
-                selectionIndicator.transform.position = worldPos;
-                Debug.Log($"[TilemapInteractionManager] Updated selection indicator position to {worldPos}");
+                selectionIndicator.transform.position = worldPos + selectionPositionOffset;
+                selectionIndicator.transform.localRotation = Quaternion.Euler(0f, 0f, selectionRotationOffsetDegrees);
+                Debug.Log($"[TilemapInteractionManager] Updated selection indicator position to {worldPos + selectionPositionOffset}");
             }
         }
     }
