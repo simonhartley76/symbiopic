@@ -19,6 +19,7 @@ public class HandAreaLayout : MonoBehaviour
     private List<RectTransform> cards = new List<RectTransform>();
     private bool needsUpdate = false;
     private bool hasCheckedForCards = false;
+    private bool isDragging = false;
     
     void Start()
     {
@@ -34,7 +35,7 @@ public class HandAreaLayout : MonoBehaviour
             RefreshLayout();
         }
         
-        if (needsUpdate)
+        if (needsUpdate && !isDragging)
         {
             UpdateCardPositions();
             needsUpdate = false;
@@ -75,6 +76,15 @@ public class HandAreaLayout : MonoBehaviour
         needsUpdate = true;
     }
     
+    public void SetDragging(bool dragging)
+    {
+        isDragging = dragging;
+        if (!dragging)
+        {
+            needsUpdate = true; // Refresh layout when drag ends
+        }
+    }
+    
     private void UpdateCardPositions()
     {
         if (cards.Count == 0) return;
@@ -89,7 +99,7 @@ public class HandAreaLayout : MonoBehaviour
             
             Vector2 targetPosition = new Vector2(startX + i * cardSpacing, verticalOffset);
             
-            if (animateOnChange)
+            if (animateOnChange && !isDragging)
             {
                 // Animate to position
                 StartCoroutine(AnimateCardToPosition(cards[i], targetPosition));

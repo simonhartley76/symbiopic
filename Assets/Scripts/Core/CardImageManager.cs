@@ -73,6 +73,10 @@ public class CardImageManager : MonoBehaviour
     {
         if (card == null) return;
         
+        // Clear any existing image first
+        card.icon = null;
+        
+        // Assign image based on rarity
         switch (card.rarity)
         {
             case Rarity.Common:
@@ -82,11 +86,20 @@ public class CardImageManager : MonoBehaviour
                 card.icon = uncommonCardImage;
                 break;
             case Rarity.Rare:
-            case Rarity.Epic:
-            case Rarity.Mythic:
                 card.icon = rareCardImage;
                 break;
+            case Rarity.Epic:
+                card.icon = rareCardImage; // Use rare image for epic as fallback
+                break;
+            case Rarity.Mythic:
+                card.icon = rareCardImage; // Use rare image for mythic as fallback
+                break;
+            default:
+                card.icon = commonCardImage; // Default fallback
+                break;
         }
+        
+        Debug.Log($"[CardImageManager] Assigned {card.rarity} background to {card.cardName}");
     }
     
     public void AssignCardImagesToDeck(List<CardSO> cards)

@@ -819,7 +819,7 @@ MonoBehaviour:
   drawButton: {fileID: 986701104}
   infoButton: {fileID: 1951034802}
   celebrationUI: {fileID: 1983322044}
-  battleEndUI: {fileID: 0}
+  battleEndUI: {fileID: 995636816}
   deck: []
   discardPile: []
   handAreaHighlight: {fileID: 0}
@@ -1630,10 +1630,10 @@ RectTransform:
   - {fileID: 1951034801}
   m_Father: {fileID: 1281568529}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0.5}
-  m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -605.0388}
-  m_SizeDelta: {x: 0, y: 87.918945}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 0}
+  m_AnchoredPosition: {x: 0, y: 25}
+  m_SizeDelta: {x: 0, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &896056992
 MonoBehaviour:
@@ -1691,7 +1691,7 @@ MonoBehaviour:
     m_Top: 0
     m_Bottom: 0
   m_ChildAlignment: 4
-  m_Spacing: 0
+  m_Spacing: 20
   m_ChildForceExpandWidth: 1
   m_ChildForceExpandHeight: 1
   m_ChildControlWidth: 0
@@ -2775,8 +2775,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: 0, y: 178.08496}
-  m_SizeDelta: {x: 0, y: 396.32996}
+  m_AnchoredPosition: {x: 0, y: 192.86728}
+  m_SizeDelta: {x: 0, y: 285.73}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1470645782
 MonoBehaviour:
@@ -3496,8 +3496,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -559.8862}
-  m_SizeDelta: {x: 0, y: 507.563}
+  m_AnchoredPosition: {x: 0, y: -461.4139}
+  m_SizeDelta: {x: 0, y: 310.619}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1860091932
 MonoBehaviour:

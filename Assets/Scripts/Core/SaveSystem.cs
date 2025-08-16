@@ -8,6 +8,8 @@ public class SaveSystem {
     private const string SAVE_KEY_PREFIX = "Symbiopic_Save_";
     private const string CURRENT_CHAPTER_KEY = "CurrentChapter";
     private const string PLAYER_ENERGY_KEY = "PlayerEnergy";
+    private const string PLAYER_HEALTH_KEY = "PlayerHealth";
+    private const string PLAYER_MAX_HEALTH_KEY = "PlayerMaxHealth";
     private const string DECK_COUNT_KEY = "DeckCount";
     private const string CARD_PREFIX = "Card_";
     
@@ -23,6 +25,13 @@ public class SaveSystem {
         if (EnergyManager.Instance != null)
         {
             PlayerPrefs.SetInt(SAVE_KEY_PREFIX + PLAYER_ENERGY_KEY, EnergyManager.Instance.CurrentEnergy);
+        }
+        
+        // Save player health
+        if (PlayerHealthManager.Instance != null)
+        {
+            PlayerPrefs.SetInt(SAVE_KEY_PREFIX + PLAYER_HEALTH_KEY, PlayerHealthManager.Instance.CurrentHealth);
+            PlayerPrefs.SetInt(SAVE_KEY_PREFIX + PLAYER_MAX_HEALTH_KEY, PlayerHealthManager.Instance.MaxHealth);
         }
         
         // Save deck
@@ -61,6 +70,16 @@ public class SaveSystem {
             int energy = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + PLAYER_ENERGY_KEY, 100);
             EnergyManager.Instance.ResetEnergy(); // This will set the energy to max
             EnergyManager.Instance.UseEnergy(EnergyManager.Instance.MaxEnergy - energy); // Adjust to saved value
+        }
+        
+        // Load player health
+        if (PlayerHealthManager.Instance != null)
+        {
+            int health = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + PLAYER_HEALTH_KEY, 30);
+            int maxHealth = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + PLAYER_MAX_HEALTH_KEY, 30);
+            
+            PlayerHealthManager.Instance.SetMaxHealth(maxHealth);
+            PlayerHealthManager.Instance.SetHealth(health);
         }
         
         // Load deck

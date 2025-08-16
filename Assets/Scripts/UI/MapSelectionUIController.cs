@@ -15,10 +15,10 @@ public class MapSelectionUIController : MonoBehaviour
     private void Awake()
     {
         if (tileInfoUI == null)
-            tileInfoUI = FindObjectOfType<MapTileInfoUI>(includeInactive: true);
+            tileInfoUI = FindFirstObjectByType<MapTileInfoUI>(FindObjectsInactive.Include);
 
         if (tilemapInteractionManager == null)
-            tilemapInteractionManager = FindObjectOfType<TilemapInteractionManager>();
+            tilemapInteractionManager = FindFirstObjectByType<TilemapInteractionManager>();
 
         if (tileInfoUI != null)
         {

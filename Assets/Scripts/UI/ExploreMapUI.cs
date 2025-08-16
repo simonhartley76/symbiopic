@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Tilemaps;
 using TMPro;
+using System.Collections;
 
 /// <summary>
 /// UI controller for the ExploreMap scene
@@ -20,6 +21,7 @@ public class ExploreMapUI : MonoBehaviour
     
     [Header("Game Status")]
     [SerializeField] private TextMeshProUGUI statusText;
+    [SerializeField] private TextMeshProUGUI playerHealthText;
     
     [Header("Tile Information")]
     [SerializeField] private GameObject tileInfoPanel;
@@ -43,7 +45,15 @@ public class ExploreMapUI : MonoBehaviour
         ValidateReferences();
         SetupButtonListeners();
         SetupTileSelectionEvents();
+        SetupHealthDisplay();
+        
+        // Fix raycast blocking issues that prevent button clicks
+        FixRaycastBlockingIssues();
+        
         UpdateUI();
+        
+        // Ensure tile info buttons work after a short delay to allow full initialization
+        StartCoroutine(EnsureTileInfoButtonsWorkDelayed());
     }
     
     private void ValidateReferences()
@@ -135,6 +145,32 @@ public class ExploreMapUI : MonoBehaviour
         }
     }
     
+    private void SetupHealthDisplay()
+    {
+        // Subscribe to health changes
+        if (PlayerHealthManager.Instance != null)
+        {
+            PlayerHealthManager.Instance.OnHealthChanged += OnPlayerHealthChanged;
+            PlayerHealthManager.Instance.OnPlayerDied += OnPlayerDied;
+            PlayerHealthManager.Instance.OnPlayerResurrected += OnPlayerResurrected;
+        }
+        else
+        {
+            Debug.LogWarning("[ExploreMapUI] PlayerHealthManager not found!");
+        }
+    }
+    
+    private void OnDestroy()
+    {
+        // Unsubscribe from health events
+        if (PlayerHealthManager.Instance != null)
+        {
+            PlayerHealthManager.Instance.OnHealthChanged -= OnPlayerHealthChanged;
+            PlayerHealthManager.Instance.OnPlayerDied -= OnPlayerDied;
+            PlayerHealthManager.Instance.OnPlayerResurrected -= OnPlayerResurrected;
+        }
+    }
+    
     private void UpdateUI()
     {
         // Update energy display
@@ -161,8 +197,33 @@ public class ExploreMapUI : MonoBehaviour
             statusText.text = "Status: Exploring";
         }
         
+        // Update player health display
+        UpdatePlayerHealthDisplay();
+        
         // Update tile info panel
         UpdateTileInfoPanel();
+    }
+    
+    private void UpdatePlayerHealthDisplay()
+    {
+        if (playerHealthText != null && PlayerHealthManager.Instance != null)
+        {
+            playerHealthText.text = $"Health: {PlayerHealthManager.Instance.CurrentHealth}/{PlayerHealthManager.Instance.MaxHealth}";
+            
+            // Change color based on health status
+            if (PlayerHealthManager.Instance.IsAtLowHealth())
+            {
+                playerHealthText.color = Color.red;
+            }
+            else if (PlayerHealthManager.Instance.IsAtFullHealth())
+            {
+                playerHealthText.color = Color.green;
+            }
+            else
+            {
+                playerHealthText.color = Color.white;
+            }
+        }
     }
     
     private void UpdateTileInfoPanel()
@@ -335,5 +396,144 @@ public class ExploreMapUI : MonoBehaviour
     public void OnTileMoved(string tileType)
     {
         ShowStatusMessage($"Moved to {tileType} tile");
+    }
+
+    /// <summary>
+    /// Called when player health changes
+    /// </summary>
+    private void OnPlayerHealthChanged(int currentHealth, int maxHealth)
+    {
+        UpdatePlayerHealthDisplay();
+        ShowStatusMessage($"Health: {currentHealth}/{maxHealth}");
+    }
+    
+    /// <summary>
+    /// Called when player dies
+    /// </summary>
+    private void OnPlayerDied()
+    {
+        ShowStatusMessage("You died! Returning to home base...");
+        // The PlayerHealthManager will handle the scene transition
+    }
+    
+    /// <summary>
+    /// Called when player is resurrected
+    /// </summary>
+    private void OnPlayerResurrected()
+    {
+        ShowStatusMessage("Health restored to full!");
+        UpdatePlayerHealthDisplay();
+    }
+
+    private void FixRaycastBlockingIssues()
+    {
+        Debug.Log("[ExploreMapUI] Fixing raycast blocking issues...");
+        
+        // Find all UI elements with raycast target enabled
+        var allUIElements = FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.None);
+        int fixedCount = 0;
+        
+        foreach (var uiElement in allUIElements)
+        {
+            if (uiElement.raycastTarget)
+            {
+                // Only disable raycast target on non-interactive elements
+                if (ShouldDisableRaycastTarget(uiElement))
+                {
+                    uiElement.raycastTarget = false;
+                    fixedCount++;
+                    Debug.Log($"[ExploreMapUI] Fixed raycast target on: {uiElement.name}");
+                }
+            }
+        }
+        
+        Debug.Log($"[ExploreMapUI] Fixed raycast target on {fixedCount} UI elements");
+        
+        // Also ensure the Tile Info panel buttons are properly set up
+        EnsureTileInfoButtonsWork();
+    }
+    
+    private bool ShouldDisableRaycastTarget(UnityEngine.UI.Graphic uiElement)
+    {
+        // Keep raycast target enabled on interactive elements
+        if (uiElement.GetComponent<Button>() != null) return false;
+        if (uiElement.GetComponent<InputField>() != null) return false;
+        if (uiElement.GetComponent<TMP_InputField>() != null) return false;
+        if (uiElement.GetComponent<ScrollRect>() != null) return false;
+        if (uiElement.GetComponent<Slider>() != null) return false;
+        if (uiElement.GetComponent<Toggle>() != null) return false;
+        if (uiElement.GetComponent<Dropdown>() != null) return false;
+        
+        // Keep raycast target enabled on specific important elements
+        if (uiElement.name.Contains("Button")) return false;
+        if (uiElement.name.Contains("Close")) return false;
+        if (uiElement.name.Contains("Battle")) return false;
+        if (uiElement.name.Contains("Return")) return false;
+        if (uiElement.name.Contains("Save")) return false;
+        if (uiElement.name.Contains("Restart")) return false;
+        
+        // Disable on everything else (panels, backgrounds, containers, etc.)
+        return true;
+    }
+    
+    private void EnsureTileInfoButtonsWork()
+    {
+        // Find the MapTileInfoUI and ensure its buttons work
+        var tileInfoUI = FindFirstObjectByType<MapTileInfoUI>();
+        if (tileInfoUI != null)
+        {
+            Debug.Log("[ExploreMapUI] Found MapTileInfoUI, ensuring buttons work...");
+            // This will trigger the raycast blocking fix in MapTileInfoUI
+            tileInfoUI.SendMessage("FixTileInfoPanelButtons", SendMessageOptions.DontRequireReceiver);
+        }
+        else
+        {
+            Debug.LogWarning("[ExploreMapUI] MapTileInfoUI not found!");
+        }
+    }
+    
+    [ContextMenu("Fix Raycast Blocking Issues")]
+    public void FixRaycastBlockingIssuesManual()
+    {
+        Debug.Log("[ExploreMapUI] Manually fixing raycast blocking issues...");
+        FixRaycastBlockingIssues();
+    }
+    
+    [ContextMenu("Test Button Functionality")]
+    public void TestButtonFunctionality()
+    {
+        Debug.Log("[ExploreMapUI] Testing button functionality...");
+        
+        if (returnToHomeBaseButton != null)
+        {
+            Debug.Log($"[ExploreMapUI] Return button - Interactable: {returnToHomeBaseButton.interactable}, RaycastTarget: {returnToHomeBaseButton.GetComponent<Image>()?.raycastTarget}");
+        }
+        
+        if (saveAndQuitButton != null)
+        {
+            Debug.Log($"[ExploreMapUI] Save button - Interactable: {saveAndQuitButton.interactable}, RaycastTarget: {saveAndQuitButton.GetComponent<Image>()?.raycastTarget}");
+        }
+        
+        if (restartButton != null)
+        {
+            Debug.Log($"[ExploreMapUI] Restart button - Interactable: {restartButton.interactable}, RaycastTarget: {restartButton.GetComponent<Image>()?.raycastTarget}");
+        }
+    }
+    
+    [ContextMenu("Test Tile Info Buttons")]
+    public void TestTileInfoButtons()
+    {
+        Debug.Log("[ExploreMapUI] Testing tile info buttons...");
+        EnsureTileInfoButtonsWork();
+    }
+    
+    private IEnumerator EnsureTileInfoButtonsWorkDelayed()
+    {
+        // Wait a few frames to ensure all components are fully initialized
+        yield return new WaitForEndOfFrame();
+        yield return new WaitForEndOfFrame();
+        
+        Debug.Log("[ExploreMapUI] Delayed tile info button fix...");
+        EnsureTileInfoButtonsWork();
     }
 } 

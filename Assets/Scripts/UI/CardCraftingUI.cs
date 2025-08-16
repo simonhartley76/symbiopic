@@ -80,7 +80,7 @@ public class CardCraftingUI : MonoBehaviour {
     void HandleCardSelection(CardSO card) {
         if (selectedHand.Contains(card)) {
             selectedHand.Remove(card);
-        } else if (selectedHand.Count < 5) {
+        } else if (selectedHand.Count < 4) { // Option A: Reduced from 5
             selectedHand.Add(card);
         }
         
@@ -89,7 +89,7 @@ public class CardCraftingUI : MonoBehaviour {
     
     void UpdateHandCount() {
         if (handCountText != null)
-            handCountText.text = $"Selected: {selectedHand.Count}/5";
+            handCountText.text = $"Selected: {selectedHand.Count}/4"; // Option A: Reduced from 5
     }
     
     void RefreshDeck() {
@@ -97,8 +97,8 @@ public class CardCraftingUI : MonoBehaviour {
     }
     
     void ConfirmHandSelection() {
-        if (selectedHand.Count != 5) {
-            Debug.LogWarning("Must select exactly 5 cards for your hand!");
+        if (selectedHand.Count != 4) { // Option A: Reduced from 5
+            Debug.LogWarning("Must select exactly 4 cards for your hand!");
             return;
         }
         

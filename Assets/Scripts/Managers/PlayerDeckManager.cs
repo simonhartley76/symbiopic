@@ -11,16 +11,26 @@ public class PlayerDeckManager : MonoBehaviour
 
     [Header("Deck Settings")]
     [SerializeField] private List<CardSO> allAvailableCards = new List<CardSO>();
-    [SerializeField] private int deckSize = 20;
-    [SerializeField] private int handSize = 5;
+    [SerializeField] private int deckSize = 15; // Option A: Reduced from 20
+    [SerializeField] private int handSize = 4;  // Option A: Reduced from 5
+    
+    // Option A: Progressive drawing system
+    [SerializeField] private int cardsPerTurn = 2; // Draw 2 new cards per turn instead of full hand
+
+    [Header("Starting Hand Management")]
+    [SerializeField] private bool hasConfirmedStartingHand = false;
 
     private List<CardSO> currentDeck = new List<CardSO>();
     private List<CardSO> currentHand = new List<CardSO>();
     private bool isInitialized = false;
 
     public List<CardSO> AllAvailableCards => allAvailableCards;
+    public int DeckSize => deckSize;
+    public int HandSize => handSize;
+    public int CardsPerTurn => cardsPerTurn;
     
     public bool IsDeckReady => isInitialized && (currentDeck.Count > 0 || currentHand.Count > 0);
+    public bool HasConfirmedStartingHand => hasConfirmedStartingHand;
 
     private void Awake()
     {
@@ -176,26 +186,41 @@ public class PlayerDeckManager : MonoBehaviour
         try
         {
             Debug.Log("[PlayerDeckManager] Drawing initial hand...");
-            // Start with 3 cards instead of 5
-            int initialHandSize = 3;
-            int cardsToDraw = Mathf.Min(initialHandSize, currentDeck.Count);
-            Debug.Log($"[PlayerDeckManager] Attempting to draw {cardsToDraw} cards for initial hand.");
+            // Option A: Start with NO cards - player must choose their starting hand
+            int initialHandSize = 0; // Player must drag cards to hand
+            Debug.Log($"[PlayerDeckManager] Starting with {initialHandSize} cards - player must choose starting hand.");
             
-            for (int i = 0; i < cardsToDraw; i++)
-            {
-                if (currentDeck.Count > 0)
-                {
-                    CardSO card = currentDeck[0];
-                    currentHand.Add(card);
-                    currentDeck.RemoveAt(0);
-                    Debug.Log($"[PlayerDeckManager] Drew card: {card.cardName}");
-                }
-            }
-            Debug.Log($"[PlayerDeckManager] Drew {cardsToDraw} cards for initial hand. Current hand size: {currentHand.Count}");
+            // Don't draw any cards automatically - let the player choose
+            currentHand.Clear();
+            Debug.Log($"[PlayerDeckManager] Initial hand is empty - player must select cards.");
         }
         catch (System.Exception e)
         {
             Debug.LogError($"[PlayerDeckManager] Error in DrawInitialHand: {e.Message}\n{e.StackTrace}");
+        }
+    }
+
+    // Option A: Progressive drawing system
+    public void DrawCardsForTurn()
+    {
+        if (!isInitialized)
+        {
+            Debug.LogWarning("[PlayerDeckManager] Deck not initialized!");
+            return;
+        }
+
+        int cardsToDraw = Mathf.Min(cardsPerTurn, currentDeck.Count);
+        Debug.Log($"[PlayerDeckManager] Drawing {cardsToDraw} cards for turn (progressive system).");
+        
+        for (int i = 0; i < cardsToDraw; i++)
+        {
+            if (currentDeck.Count > 0 && currentHand.Count < handSize)
+            {
+                CardSO card = currentDeck[0];
+                currentHand.Add(card);
+                currentDeck.RemoveAt(0);
+                Debug.Log($"[PlayerDeckManager] Drew card for turn: {card.cardName}");
+            }
         }
     }
 
@@ -320,7 +345,7 @@ public class PlayerDeckManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Move a specific card from hand to deck
+    /// Move a card from hand to deck
     /// </summary>
     /// <param name="card">The card to move</param>
     /// <returns>True if successful, false if card not found in hand</returns>
@@ -338,38 +363,56 @@ public class PlayerDeckManager : MonoBehaviour
             return false;
         }
 
-        // Find the card in the hand
-        int cardIndex = currentHand.IndexOf(card);
-        if (cardIndex == -1)
+        if (currentHand.Remove(card))
+        {
+            currentDeck.Add(card);
+            Debug.Log($"[PlayerDeckManager] Moved {card.cardName} from hand to deck. Deck: {currentDeck.Count}, Hand: {currentHand.Count}");
+            return true;
+        }
+        else
         {
             Debug.LogWarning($"[PlayerDeckManager] Card {card.cardName} not found in hand!");
             return false;
         }
-
-        // Remove from hand and add to deck
-        currentHand.RemoveAt(cardIndex);
-        currentDeck.Add(card);
-        Debug.Log($"[PlayerDeckManager] Moved {card.cardName} from hand to deck. Deck: {currentDeck.Count}, Hand: {currentHand.Count}");
-        
-        return true;
     }
 
-    public void AddCardToDeck(CardSO card)
+    /// <summary>
+    /// Move a card from hand to deck at a specific position
+    /// </summary>
+    /// <param name="card">The card to move</param>
+    /// <param name="insertIndex">The position to insert the card in the deck</param>
+    /// <returns>True if successful, false if card not found in hand</returns>
+    public bool MoveCardFromHandToDeckAtPosition(CardSO card, int insertIndex)
     {
         if (!isInitialized)
         {
             Debug.LogWarning("[PlayerDeckManager] Deck not initialized!");
-            return;
+            return false;
         }
 
         if (card == null)
         {
-            Debug.LogError("[PlayerDeckManager] Cannot add null card to deck!");
-            return;
+            Debug.LogError("[PlayerDeckManager] Cannot move null card!");
+            return false;
         }
 
-        currentDeck.Add(card);
-        Debug.Log($"[PlayerDeckManager] Added {card.cardName} to deck.");
+        if (insertIndex < 0 || insertIndex > currentDeck.Count)
+        {
+            Debug.LogError($"[PlayerDeckManager] Invalid insert index: {insertIndex}. Deck size: {currentDeck.Count}");
+            return false;
+        }
+
+        if (currentHand.Remove(card))
+        {
+            currentDeck.Insert(insertIndex, card);
+            Debug.Log($"[PlayerDeckManager] Moved {card.cardName} from hand to deck at position {insertIndex}. Deck: {currentDeck.Count}, Hand: {currentHand.Count}");
+            return true;
+        }
+        else
+        {
+            Debug.LogWarning($"[PlayerDeckManager] Card {card.cardName} not found in hand!");
+            return false;
+        }
     }
 
     public void RemoveCardFromDeck(CardSO card)
@@ -382,7 +425,7 @@ public class PlayerDeckManager : MonoBehaviour
 
         if (card == null)
         {
-            Debug.LogError("[PlayerDeckManager] Cannot remove null card from deck!");
+            Debug.LogError("[PlayerDeckManager] Cannot remove null card!");
             return;
         }
 
@@ -434,6 +477,12 @@ public class PlayerDeckManager : MonoBehaviour
             return false;
         }
 
+        if (insertIndex < 0 || insertIndex > currentHand.Count)
+        {
+            Debug.LogError($"[PlayerDeckManager] Invalid insert index: {insertIndex}. Hand size: {currentHand.Count}");
+            return false;
+        }
+
         if (currentHand.Count >= handSize)
         {
             Debug.Log($"[PlayerDeckManager] Cannot move card - hand is full! Current: {currentHand.Count}, Max: {handSize}");
@@ -448,55 +497,86 @@ public class PlayerDeckManager : MonoBehaviour
             return false;
         }
 
-        // Remove from deck
+        // Remove from deck and add to hand at specific position
         currentDeck.RemoveAt(cardIndex);
-        
-        // Insert at specific position in hand
-        insertIndex = Mathf.Clamp(insertIndex, 0, currentHand.Count);
         currentHand.Insert(insertIndex, card);
-        
         Debug.Log($"[PlayerDeckManager] Moved {card.cardName} from deck to hand at position {insertIndex}. Deck: {currentDeck.Count}, Hand: {currentHand.Count}");
         
         return true;
     }
 
-    /// <summary>
-    /// Move a card from hand to deck at a specific position
-    /// </summary>
-    /// <param name="card">The card to move</param>
-    /// <param name="insertIndex">The position to insert the card in the deck</param>
-    /// <returns>True if successful, false if card not found in hand</returns>
-    public bool MoveCardFromHandToDeckAtPosition(CardSO card, int insertIndex)
+    // Option A: Get deck statistics for balance testing
+    public (int deckCount, int handCount, int availableCount) GetDeckStatistics()
     {
-        if (!isInitialized)
-        {
-            Debug.LogWarning("[PlayerDeckManager] Deck not initialized!");
-            return false;
-        }
+        return (currentDeck.Count, currentHand.Count, allAvailableCards.Count);
+    }
 
-        if (card == null)
-        {
-            Debug.LogError("[PlayerDeckManager] Cannot move null card!");
-            return false;
-        }
+    // Option A: Set deck size for progression
+    public void SetDeckSize(int newSize)
+    {
+        deckSize = Mathf.Max(10, newSize); // Minimum 10 cards
+        Debug.Log($"[PlayerDeckManager] Deck size set to {deckSize}");
+    }
 
-        // Find the card in the hand
-        int cardIndex = currentHand.IndexOf(card);
-        if (cardIndex == -1)
+    // Option A: Set hand size for progression
+    public void SetHandSize(int newSize)
+    {
+        handSize = Mathf.Max(3, Mathf.Min(6, newSize)); // Between 3 and 6
+        Debug.Log($"[PlayerDeckManager] Hand size set to {handSize}");
+    }
+    
+    public void MarkStartingHandConfirmed()
+    {
+        hasConfirmedStartingHand = true;
+        Debug.Log("[PlayerDeckManager] Starting hand marked as confirmed.");
+    }
+    
+    public void ResetToNewGame()
+    {
+        // Clear all data
+        currentDeck.Clear();
+        currentHand.Clear();
+        hasConfirmedStartingHand = false;
+        
+        // Reinitialize with random starting cards
+        InitializeStartingDeck();
+        
+        Debug.Log("[PlayerDeckManager] Reset to new game completed.");
+    }
+    
+    private void InitializeStartingDeck()
+    {
+        if (allAvailableCards == null || allAvailableCards.Count == 0)
         {
-            Debug.LogWarning($"[PlayerDeckManager] Card {card.cardName} not found in hand!");
-            return false;
+            Debug.LogWarning("[PlayerDeckManager] No available cards to create starting deck!");
+            return;
         }
-
-        // Remove from hand
-        currentHand.RemoveAt(cardIndex);
         
-        // Insert at specific position in deck
-        insertIndex = Mathf.Clamp(insertIndex, 0, currentDeck.Count);
-        currentDeck.Insert(insertIndex, card);
+        // Create a random starting deck
+        List<CardSO> shuffledCards = new List<CardSO>(allAvailableCards);
         
-        Debug.Log($"[PlayerDeckManager] Moved {card.cardName} from hand to deck at position {insertIndex}. Deck: {currentDeck.Count}, Hand: {currentHand.Count}");
+        // Shuffle the cards
+        for (int i = shuffledCards.Count - 1; i > 0; i--)
+        {
+            int randomIndex = Random.Range(0, i + 1);
+            CardSO temp = shuffledCards[i];
+            shuffledCards[i] = shuffledCards[randomIndex];
+            shuffledCards[randomIndex] = temp;
+        }
         
-        return true;
+        // Take the first 'deckSize' cards
+        int cardsToTake = Mathf.Min(deckSize, shuffledCards.Count);
+        currentDeck = shuffledCards.GetRange(0, cardsToTake);
+        
+        // Ensure all cards have proper images
+        foreach (var card in currentDeck)
+        {
+            if (CardImageManager.Instance != null)
+            {
+                CardImageManager.Instance.AssignCardImage(card);
+            }
+        }
+        
+        Debug.Log($"[PlayerDeckManager] Created starting deck with {currentDeck.Count} cards.");
     }
 } 

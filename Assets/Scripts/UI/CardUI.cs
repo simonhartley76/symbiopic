@@ -4,7 +4,7 @@ using TMPro;
 using System;
 using UnityEngine.EventSystems;
 
-public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, IPointerUpHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     [Header("Card Display")]
     [SerializeField] private Image cardImage;
@@ -31,6 +31,9 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
     private Vector3 originalScale;
     private CanvasGroup canvasGroup;
     private bool isDragging = false;
+    private Vector3 dragOffset;
+    private Canvas parentCanvas;
+    private RectTransform parentRectTransform;
     
     public CardSO CardData => cardData;
     public bool IsSelected => isSelected;
@@ -70,15 +73,31 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
         RectTransform rectTransform = GetComponent<RectTransform>();
         if (rectTransform == null)
         {
-            // Missing RectTransform component
+            Debug.LogError("[CardUI] Missing RectTransform component!");
         }
         
         // Remove Button component if it exists to avoid conflicts
         Button button = GetComponent<Button>();
         if (button != null)
         {
+            Debug.Log("[CardUI] Removing Button component to prevent drag conflicts");
             DestroyImmediate(button);
         }
+        
+        // Find parent canvas and rect transform for drag calculations
+        parentCanvas = GetComponentInParent<Canvas>();
+        if (parentCanvas != null)
+        {
+            parentRectTransform = parentCanvas.GetComponent<RectTransform>();
+            Debug.Log($"[CardUI] Found parent canvas: {parentCanvas.name}");
+        }
+        else
+        {
+            Debug.LogWarning("[CardUI] No parent canvas found!");
+        }
+        
+        // Ensure the GameObject is set up for pointer events
+        Debug.Log($"[CardUI] CardUI setup complete - Image: {image != null}, raycastTarget: {image.raycastTarget}, CanvasGroup: {canvasGroup != null}");
     }
     
     public void Initialize(CardSO card)
@@ -174,14 +193,34 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
     
     public void OnPointerClick(PointerEventData eventData)
     {
+        Debug.Log($"[CardUI] OnPointerClick called for {cardData?.cardName} - isDragging: {isDragging}, eventData: {eventData != null}");
+        
         // Only handle clicks if we're not dragging
         if (!isDragging)
         {
+            Debug.Log($"[CardUI] Processing click for {cardData?.cardName}");
             OnCardClicked();
+        }
+        else
+        {
+            Debug.Log($"[CardUI] Ignoring click for {cardData?.cardName} because dragging is active");
         }
     }
     
-            public void OnPointerEnter(PointerEventData eventData)
+    // Add additional pointer event handlers for better click detection
+    public void OnPointerDown(PointerEventData eventData)
+    {
+        Debug.Log($"[CardUI] OnPointerDown called for {cardData?.cardName}");
+        // This can help with click detection
+    }
+    
+    public void OnPointerUp(PointerEventData eventData)
+    {
+        Debug.Log($"[CardUI] OnPointerUp called for {cardData?.cardName}");
+        // This can help with click detection
+    }
+    
+    public void OnPointerEnter(PointerEventData eventData)
     {
         // Optional: Add hover effect
     }
@@ -193,25 +232,106 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, ID
     
     public void OnBeginDrag(PointerEventData eventData)
     {
+        Debug.Log($"[CardUI] OnBeginDrag called for {cardData?.cardName} - eventData: {eventData != null}");
+        
         isDragging = true;
-        canvasGroup.alpha = 0.6f;
-        canvasGroup.blocksRaycasts = false;
+        
+        // Calculate drag offset from card center to mouse position
+        Camera camera = Camera.main;
+        if (camera == null)
+        {
+            // Fallback: try to find any camera
+            camera = FindFirstObjectByType<Camera>();
+            if (camera == null)
+            {
+                Debug.LogError("[CardUI] No camera found for drag operations!");
+                return;
+            }
+        }
+        
+        Vector3 mouseWorldPos = camera.ScreenToWorldPoint(Input.mousePosition);
+        dragOffset = transform.position - mouseWorldPos;
+        
+        Debug.Log($"[CardUI] Drag offset calculated: {dragOffset}");
+        
+        // Visual feedback for drag start
+        canvasGroup.alpha = 0.8f;
         transform.localScale = originalScale * dragScale;
+        
+        // Bring card to front during drag
+        transform.SetAsLastSibling();
+        
+        // Notify listeners
         OnCardDragStarted?.Invoke(this);
+        
+        Debug.Log($"[CardUI] Started dragging {cardData?.cardName}");
     }
     
     public void OnDrag(PointerEventData eventData)
     {
-        // The actual dragging is handled by the parent UI system
+        if (!isDragging) 
+        {
+            Debug.LogWarning("[CardUI] OnDrag called but not dragging!");
+            return;
+        }
+        
+        // Update card position to follow mouse
+        Camera camera = Camera.main;
+        if (camera == null)
+        {
+            camera = FindFirstObjectByType<Camera>();
+            if (camera == null)
+            {
+                Debug.LogError("[CardUI] No camera found for drag operations!");
+                return;
+            }
+        }
+        
+        Vector3 mouseWorldPos = camera.ScreenToWorldPoint(Input.mousePosition);
+        Vector3 targetPosition = mouseWorldPos + dragOffset;
+        
+        // Keep the card within the canvas bounds
+        if (parentRectTransform != null)
+        {
+            Vector3 localPos = parentRectTransform.InverseTransformPoint(targetPosition);
+            Vector2 size = parentRectTransform.rect.size;
+            
+            // Clamp position to canvas bounds
+            localPos.x = Mathf.Clamp(localPos.x, -size.x/2, size.x/2);
+            localPos.y = Mathf.Clamp(localPos.y, -size.y/2, size.y/2);
+            
+            targetPosition = parentRectTransform.TransformPoint(localPos);
+        }
+        
+        transform.position = targetPosition;
+        
+        // Debug position updates (only log occasionally to avoid spam)
+        if (Time.frameCount % 30 == 0) // Log every 30 frames
+        {
+            Debug.Log($"[CardUI] Dragging {cardData?.cardName} to position: {targetPosition}");
+        }
     }
     
     public void OnEndDrag(PointerEventData eventData)
     {
+        Debug.Log($"[CardUI] OnEndDrag called for {cardData?.cardName} - eventData: {eventData != null}");
+        
+        if (!isDragging) 
+        {
+            Debug.LogWarning("[CardUI] OnEndDrag called but not dragging!");
+            return;
+        }
+        
         isDragging = false;
+        
+        // Reset visual state
         canvasGroup.alpha = 1f;
-        canvasGroup.blocksRaycasts = true;
         transform.localScale = originalScale;
+        
+        // Notify listeners
         OnCardDragEnded?.Invoke(this);
+        
+        Debug.Log($"[CardUI] Ended dragging {cardData?.cardName}");
     }
     
     public void SetSelected(bool selected)

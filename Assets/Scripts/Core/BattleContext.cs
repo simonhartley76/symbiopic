@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 using Cards;
 #if UNITY_EDITOR
@@ -20,10 +21,37 @@ public static class BattleContext
     }
 
     private static PendingReward pendingReward;
+    
+    // NEW: Add hand persistence
+    private static List<CardSO> selectedHand = new List<CardSO>();
 
     public static void Clear()
     {
         pendingReward = new PendingReward { Type = RewardType.None, Name = string.Empty };
+        selectedHand.Clear();
+    }
+
+    // NEW: Store the selected hand
+    public static void SetSelectedHand(List<CardSO> hand)
+    {
+        selectedHand.Clear();
+        if (hand != null)
+        {
+            selectedHand.AddRange(hand);
+        }
+        Debug.Log($"[BattleContext] Selected hand stored: {selectedHand.Count} cards");
+    }
+
+    // NEW: Get the selected hand
+    public static List<CardSO> GetSelectedHand()
+    {
+        return new List<CardSO>(selectedHand);
+    }
+
+    // NEW: Check if hand is available
+    public static bool HasSelectedHand()
+    {
+        return selectedHand.Count > 0;
     }
 
     public static void SetCardReward(string cardName)

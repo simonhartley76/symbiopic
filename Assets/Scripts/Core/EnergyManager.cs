@@ -5,9 +5,13 @@ public class EnergyManager : MonoBehaviour
 {
     public static EnergyManager Instance { get; private set; }
     
-    [SerializeField] private int currentEnergy = 100;
-    [SerializeField] private int maxEnergy = 100;
-    [SerializeField] private int energyPerTurn = 3;
+    [SerializeField] private int currentEnergy = 60; // Option A: Reduced from 100
+    [SerializeField] private int maxEnergy = 60;     // Option A: Reduced from 100
+    [SerializeField] private int energyPerTurn = 4;  // Option A: Increased from 3
+    
+    // Option A: Energy carryover system
+    private int energyCarryover = 0;
+    private int maxCarryover = 2;
     
     public event Action<int> OnEnergyChanged;
     public event Action OnEnergyDepleted;
@@ -22,6 +26,17 @@ public class EnergyManager : MonoBehaviour
         else
         {
             Destroy(gameObject);
+        }
+    }
+
+    private void Start()
+    {
+        // Initialize with chapter-based energy if GameManager exists
+        if (GameManager.Instance != null)
+        {
+            int chapterEnergy = GameBalanceUtility.GetStartingEnergy(GameManager.Instance.currentChapter);
+            SetMaxEnergy(chapterEnergy);
+            ResetEnergy();
         }
     }
     
@@ -45,6 +60,8 @@ public class EnergyManager : MonoBehaviour
     
     public int MaxEnergy => maxEnergy;
     public int EnergyPerTurn => energyPerTurn;
+    public int EnergyCarryover => energyCarryover;
+    public int MaxCarryover => maxCarryover;
     
     public void AddEnergy(int amount)
     {
@@ -64,11 +81,45 @@ public class EnergyManager : MonoBehaviour
     public void ResetEnergy()
     {
         CurrentEnergy = maxEnergy;
+        energyCarryover = 0; // Reset carryover when energy is reset
     }
     
     public void RegenerateEnergy()
     {
         AddEnergy(energyPerTurn);
+    }
+
+    // Option A: Energy regeneration between battles
+    public void RegenerateEnergyBetweenBattles()
+    {
+        int regenAmount = Mathf.Min(20, maxEnergy - currentEnergy); // Heal 20 or to max
+        AddEnergy(regenAmount);
+    }
+    
+    // Option A: Set max energy (for chapter progression)
+    public void SetMaxEnergy(int newMax)
+    {
+        maxEnergy = newMax;
+        if (currentEnergy > maxEnergy)
+        {
+            currentEnergy = maxEnergy;
+        }
+    }
+    
+    // Option A: Energy carryover system for battle turns
+    public void SetEnergyCarryover(int carryover)
+    {
+        energyCarryover = Mathf.Clamp(carryover, 0, maxCarryover);
+    }
+    
+    public void AddEnergyCarryover(int amount)
+    {
+        energyCarryover = Mathf.Min(energyCarryover + amount, maxCarryover);
+    }
+    
+    public void ClearEnergyCarryover()
+    {
+        energyCarryover = 0;
     }
     
     public float GetEnergyPercentage()
@@ -79,5 +130,13 @@ public class EnergyManager : MonoBehaviour
     public bool HasEnoughEnergy(int amount)
     {
         return CurrentEnergy >= amount;
+    }
+    
+    public void ResetToNewGame()
+    {
+        currentEnergy = maxEnergy;
+        energyCarryover = 0;
+        OnEnergyChanged?.Invoke(currentEnergy);
+        Debug.Log("[EnergyManager] Reset to new game completed.");
     }
 } 

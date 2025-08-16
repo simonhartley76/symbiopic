@@ -23,21 +23,21 @@ public static class CardDataExtensions {
         mod.modEffectPrefab = fungus.modEffectPrefab;
         mod.modSound = fungus.modSound;
 
-        // Apply the appropriate modifier based on fungus type
+        // Option A: Weaker but stackable modifiers
         switch (fungus.modType) {
             case FungusModType.Buff:
-                mod.powerModifier = 1.2f; // 20% power increase
-                mod.energyCostModifier = 0.9f; // 10% energy cost reduction
+                mod.powerModifier = 1.15f; // 15% power increase (reduced from 20%)
+                mod.energyCostModifier = 0.95f; // 5% energy cost reduction (reduced from 10%)
                 break;
             case FungusModType.Debuff:
-                mod.powerModifier = 0.8f; // 20% power decrease
-                mod.energyCostModifier = 1.1f; // 10% energy cost increase
+                mod.powerModifier = 0.85f; // 15% power decrease (reduced from 20%)
+                mod.energyCostModifier = 1.05f; // 5% energy cost increase (reduced from 10%)
                 break;
             case FungusModType.Heal:
-                mod.healingModifier = 1.5f; // 50% healing increase
+                mod.healingModifier = 1.3f; // 30% healing increase (reduced from 50%)
                 break;
             case FungusModType.Utility:
-                mod.energyCostModifier = 0.8f; // 20% energy cost reduction
+                mod.energyCostModifier = 0.9f; // 10% energy cost reduction (reduced from 20%)
                 break;
         }
 

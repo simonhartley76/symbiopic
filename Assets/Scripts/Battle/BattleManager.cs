@@ -48,9 +48,9 @@ public class BattleManager : MonoBehaviour
     public Color highlightColor = new Color(0.2f, 0.8f, 0.2f, 0.3f);
     public Color normalColor = new Color(1f, 1f, 1f, 0f);
     
-    private int currentEnergy = 3;
-    private int maxEnergy = 3;
-    private int maxHandSize = 5;
+    private int currentEnergy = 4; // Option A: Increased from 3
+    private int maxEnergy = 4;     // Option A: Increased from 3
+    private int maxHandSize = 4;   // Option A: Reduced from 5
     private int currentRound = 1;
     private bool isPlayerTurn = true;
     private CardUI draggedCard;
@@ -126,83 +126,83 @@ public class BattleManager : MonoBehaviour
         UpdateTopBar();
     }
 
-    void InitializeDeck()
+    private void InitializeDeck()
     {
-        // Load some basic cards for testing
-        if (deck.Count == 0)
+        // Clear existing deck
+        deck.Clear();
+        
+        // Check if we have a stored hand from HomeBase
+        if (BattleContext.HasSelectedHand())
         {
-            // Load cards using AssetDatabase (works in editor)
-            #if UNITY_EDITOR
-            var basicAttack = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Basic Attack.asset");
-            var basicDefend = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Basic Defend.asset");
-            var basicHeal = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Basic Heal.asset");
-            var basicEnergy = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Basic Energy.asset");
+            List<CardSO> storedHand = BattleContext.GetSelectedHand();
+            Debug.Log($"[BattleManager] Using stored hand from HomeBase: {storedHand.Count} cards");
             
-            // Load uncommon cards
-            var doubleAttack = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Double Attack.asset");
-            var shieldBlock = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Shield Block.asset");
+            // Add the stored hand cards to the deck
+            deck.AddRange(storedHand);
             
-            // Load rare cards
-            var energyBurst = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Energy Burst.asset");
-            var massHeal = AssetDatabase.LoadAssetAtPath<CardSO>("Assets/ScriptableObjects/Cards/Mass Heal.asset");
-            #else
-            // For builds, we'll need to use Resources.Load or assign cards manually
-            var basicAttack = Resources.Load<CardSO>("Cards/Basic Attack");
-            var basicDefend = Resources.Load<CardSO>("Cards/Basic Defend");
-            var basicHeal = Resources.Load<CardSO>("Cards/Basic Heal");
-            var basicEnergy = Resources.Load<CardSO>("Cards/Basic Energy");
-            
-            // Load uncommon cards
-            var doubleAttack = Resources.Load<CardSO>("Cards/Double Attack");
-            var shieldBlock = Resources.Load<CardSO>("Cards/Shield Block");
-            
-            // Load rare cards
-            var energyBurst = Resources.Load<CardSO>("Cards/Energy Burst");
-            var massHeal = Resources.Load<CardSO>("Cards/Mass Heal");
-            #endif
-            
-            // Add basic cards (common)
-            if (basicAttack != null) deck.Add(basicAttack);
-            if (basicDefend != null) deck.Add(basicDefend);
-            if (basicHeal != null) deck.Add(basicHeal);
-            if (basicEnergy != null) deck.Add(basicEnergy);
-            
-            // Add uncommon cards (at least 2)
-            if (doubleAttack != null) deck.Add(doubleAttack);
-            if (shieldBlock != null) deck.Add(shieldBlock);
-            if (doubleAttack != null) deck.Add(doubleAttack); // Add another copy for more variety
-            
-            // Add rare cards (at least 1)
-            if (energyBurst != null) deck.Add(energyBurst);
-            if (massHeal != null) deck.Add(massHeal);
-            
-            // Add more duplicates for a proper deck size
-            for (int i = 0; i < 2; i++)
+            // Also add some additional cards from PlayerDeckManager if available
+            if (PlayerDeckManager.Instance != null)
             {
-                if (basicAttack != null) deck.Add(basicAttack);
-                if (basicDefend != null) deck.Add(basicDefend);
-                if (basicHeal != null) deck.Add(basicHeal);
+                List<CardSO> additionalCards = PlayerDeckManager.Instance.GetCurrentDeck();
+                if (additionalCards != null && additionalCards.Count > 0)
+                {
+                    // Add cards that aren't already in the hand
+                    foreach (var card in additionalCards)
+                    {
+                        if (!deck.Contains(card))
+                        {
+                            deck.Add(card);
+                        }
+                    }
+                }
+            }
+            
+            Debug.Log($"[BattleManager] Final deck size: {deck.Count} cards");
+        }
+        else
+        {
+            // Fallback: use PlayerDeckManager if no stored hand
+            if (PlayerDeckManager.Instance != null)
+            {
+                deck.AddRange(PlayerDeckManager.Instance.GetCurrentDeck());
+                Debug.Log($"[BattleManager] Using PlayerDeckManager deck: {deck.Count} cards");
+            }
+            else
+            {
+                Debug.LogWarning("[BattleManager] No stored hand and PlayerDeckManager not available!");
             }
         }
         
+        // Shuffle the deck
         ShuffleDeck();
     }
-
-    void ShuffleDeck()
+    
+    private void ShuffleDeck()
     {
+        // Simple Fisher-Yates shuffle
         for (int i = deck.Count - 1; i > 0; i--)
         {
-            int randomIndex = Random.Range(0, i + 1);
+            int j = Random.Range(0, i + 1);
             CardSO temp = deck[i];
-            deck[i] = deck[randomIndex];
-            deck[randomIndex] = temp;
+            deck[i] = deck[j];
+            deck[j] = temp;
         }
+        Debug.Log($"[BattleManager] Deck shuffled, first card: {deck[0]?.cardName ?? "null"}");
     }
 
     public void StartPlayerTurn()
     {
         isPlayerTurn = true;
-        currentEnergy = maxEnergy;
+        // Option A: Energy carryover system
+        if (EnergyManager.Instance != null)
+        {
+            currentEnergy = maxEnergy + EnergyManager.Instance.EnergyCarryover;
+            EnergyManager.Instance.ClearEnergyCarryover();
+        }
+        else
+        {
+            currentEnergy = maxEnergy;
+        }
         DrawHand();
         enemy.ShowIntent();
         UpdateTopBar();
@@ -543,6 +543,13 @@ public class BattleManager : MonoBehaviour
         // Check if celebration is active
         if (celebrationUI != null && celebrationUI.IsCelebrating) return;
         
+        // Option A: Energy carryover system
+        if (EnergyManager.Instance != null)
+        {
+            int carryover = Mathf.Min(currentEnergy, EnergyManager.Instance.MaxCarryover);
+            EnergyManager.Instance.SetEnergyCarryover(carryover);
+        }
+        
         isPlayerTurn = false;
         Debug.Log("Player turn ended. Enemy turn starting...");
         
@@ -550,7 +557,7 @@ public class BattleManager : MonoBehaviour
         ResolvePendingHPChanges();
         
         // Check for immediate victory/defeat after player's cards
-        if (CheckForBattleEnd()) return;
+        CheckForBattleEnd();
         
         // Enemy turn
         pendingPlayerDamage += enemy.NextIntentDamage;
@@ -561,7 +568,7 @@ public class BattleManager : MonoBehaviour
         ResolvePendingHPChanges();
         
         // Check for game over
-        if (CheckForBattleEnd()) return;
+        CheckForBattleEnd();
         
         // Start next round
         currentRound++;
@@ -620,20 +627,21 @@ public class BattleManager : MonoBehaviour
         UpdateTopBar();
     }
     
-    private bool CheckForBattleEnd()
+    private void CheckForBattleEnd()
     {
         if (player.CurrentHP <= 0)
         {
             Debug.Log("Game Over! Player defeated!");
             ShowDefeat();
-            return true;
+            return;
         }
         if (enemy.CurrentHP <= 0)
         {
             Debug.Log("Victory! Enemy defeated!");
             GrantPendingRewardToPlayer();
+            ApplyPostBattleHealing();
             ShowVictory();
-            return true;
+            return;
         }
         // Draw condition: no energy and no cards left in deck and hand
         bool noEnergy = currentEnergy <= 0;
@@ -645,9 +653,8 @@ public class BattleManager : MonoBehaviour
             {
                 battleEndUI.ShowReturnButton(true);
             }
-            return true;
+            return;
         }
-        return false;
     }
 
     private void GrantPendingRewardToPlayer()
@@ -671,6 +678,47 @@ public class BattleManager : MonoBehaviour
         BattleContext.Clear();
     }
     
+    /// <summary>
+    /// Apply post-battle healing and check for player death
+    /// </summary>
+    private void ApplyPostBattleHealing()
+    {
+        if (PlayerHealthManager.Instance != null)
+        {
+            // Apply post-battle healing
+            PlayerHealthManager.Instance.ApplyPostBattleHealing();
+            
+            // Check if player died after healing
+            if (PlayerHealthManager.Instance.IsDead)
+            {
+                Debug.Log("[BattleManager] Player died after battle, death sequence will handle scene transition.");
+                // The PlayerHealthManager will handle the death sequence and scene transition
+                return;
+            }
+        }
+        
+        // If player survived, return to explore map
+        Debug.Log("[BattleManager] Battle victory! Returning to explore map...");
+        ReturnToExploreMap();
+    }
+    
+    /// <summary>
+    /// Return to explore map scene after victory
+    /// </summary>
+    private void ReturnToExploreMap()
+    {
+        if (SceneController.Instance != null)
+        {
+            SceneController.Instance.GoToExploreMap();
+        }
+        else
+        {
+            Debug.LogError("[BattleManager] SceneController not found! Cannot return to explore map.");
+            // Fallback: use direct scene loading
+            UnityEngine.SceneManagement.SceneManager.LoadScene("05_ExploreMap");
+        }
+    }
+    
     private void ShowVictory()
     {
         if (celebrationUI != null)
@@ -680,6 +728,8 @@ public class BattleManager : MonoBehaviour
         else
         {
             Debug.Log("Victory! Enemy defeated!");
+            // If no celebration UI, return to map immediately
+            ReturnToExploreMap();
         }
     }
     
@@ -692,13 +742,50 @@ public class BattleManager : MonoBehaviour
         else
         {
             Debug.Log("Game Over! Player defeated!");
+            // If no celebration UI, return to home base immediately
+            ReturnToHomeBase();
+        }
+    }
+    
+    /// <summary>
+    /// Return to home base scene after defeat
+    /// </summary>
+    private void ReturnToHomeBase()
+    {
+        if (SceneController.Instance != null)
+        {
+            SceneController.Instance.GoToHomeBase();
+        }
+        else
+        {
+            Debug.LogError("[BattleManager] SceneController not found! Cannot return to home base.");
+            // Fallback: use direct scene loading
+            UnityEngine.SceneManagement.SceneManager.LoadScene("02_HomeBase");
         }
     }
     
     private void OnCelebrationComplete()
     {
-        // Handle what happens after celebration (e.g., return to map, restart battle, etc.)
+        // Handle what happens after celebration
         Debug.Log("Celebration complete. Battle ended.");
-        // You can add scene transition logic here
+        
+        // Check if player died during the battle
+        if (PlayerHealthManager.Instance != null && PlayerHealthManager.Instance.IsDead)
+        {
+            Debug.Log("[BattleManager] Player died during battle, death sequence will handle scene transition.");
+            // The PlayerHealthManager will handle the death sequence and scene transition
+            return;
+        }
+        
+        // If player survived and we're in victory celebration, return to explore map
+        if (enemy.CurrentHP <= 0)
+        {
+            ReturnToExploreMap();
+        }
+        else
+        {
+            // If we're in defeat celebration, return to home base
+            ReturnToHomeBase();
+        }
     }
 }

@@ -5,13 +5,14 @@ using UnityEngine;
 /// </summary>
 public class SceneSetupHelper : MonoBehaviour
 {
-    [Header("Required Managers")]
+    [Header("Manager Creation")]
     [SerializeField] private bool createSceneController = true;
     [SerializeField] private bool createGameManager = true;
     [SerializeField] private bool createEnergyManager = true;
     [SerializeField] private bool createPlayerDeckManager = true;
     [SerializeField] private bool createCardUIManager = true;
     [SerializeField] private bool createCardSetupManager = true;
+    [SerializeField] private bool createPlayerHealthManager = true;
     
     [Header("Manager Prefabs")]
     [SerializeField] private GameObject sceneControllerPrefab;
@@ -20,6 +21,7 @@ public class SceneSetupHelper : MonoBehaviour
     [SerializeField] private GameObject playerDeckManagerPrefab;
     [SerializeField] private GameObject cardUIManagerPrefab;
     [SerializeField] private GameObject cardSetupManagerPrefab;
+    [SerializeField] private GameObject playerHealthManagerPrefab;
     
     private void Awake()
     {
@@ -57,6 +59,12 @@ public class SceneSetupHelper : MonoBehaviour
         if (createCardSetupManager && FindFirstObjectByType<CardSetupManager>() == null)
         {
             CreateManager("CardSetupManager", cardSetupManagerPrefab, "Prefabs/Managers/CardSetupManager");
+        }
+        
+        // Check and create PlayerHealthManager
+        if (createPlayerHealthManager && PlayerHealthManager.Instance == null)
+        {
+            CreateManager("PlayerHealthManager", playerHealthManagerPrefab, "Prefabs/Managers/PlayerHealthManager");
         }
     }
     
@@ -103,11 +111,32 @@ public class SceneSetupHelper : MonoBehaviour
                     case "CardSetupManager":
                         managerObj.AddComponent<CardSetupManager>();
                         break;
+                    case "PlayerHealthManager":
+                        managerObj.AddComponent<PlayerHealthManager>();
+                        break;
+                    default:
+                        Debug.LogError($"[SceneSetupHelper] Unknown manager type: {managerName}");
+                        Destroy(managerObj);
+                        return;
                 }
             }
         }
         
-        if (managerObj == null)
+        if (managerObj != null)
+        {
+            // Ensure the manager persists across scenes if it's a singleton
+            if (managerName == "SceneController" || 
+                managerName == "GameManager" || 
+                managerName == "EnergyManager" || 
+                managerName == "PlayerDeckManager" ||
+                managerName == "PlayerHealthManager")
+            {
+                DontDestroyOnLoad(managerObj);
+            }
+            
+            Debug.Log($"[SceneSetupHelper] Created {managerName}: {managerObj.name}");
+        }
+        else
         {
             Debug.LogError($"[SceneSetupHelper] Failed to create {managerName}!");
         }
