@@ -26,6 +26,12 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
     [SerializeField] private Vector3 selectionPositionOffset = Vector3.zero;
     [Tooltip("Uniform scale multiplier to fine-tune fit vs the tile visuals.")]
     [SerializeField] private float selectionScaleMultiplier = 1f;
+    [Tooltip("If true, automatically normalizes the selection indicator scale to prevent oversized indicators.")]
+    [SerializeField] private bool autoNormalizeScale = true;
+    [Tooltip("Maximum scale value allowed for the selection indicator (prevents it from being too large).")]
+    [SerializeField] private float maxScaleValue = 1.5f;
+    [Tooltip("If true, use the Inspector scale values as the base scale instead of calculating from grid cell size.")]
+    [SerializeField] private bool useInspectorScaleAsBase = true;
     
     [Header("Tile Information")]
     [SerializeField] private TileBase[] tileTypes;
@@ -203,26 +209,48 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
             Debug.Log($"[TilemapInteractionManager] Created hexagonal selection indicator with sprite: {renderer.sprite}, color: {renderer.color}, sorting order: {renderer.sortingOrder}");
         }
         
-        // Scale the selection indicator to match the grid cell size exactly
+        // Scale the selection indicator based on settings
         if (grid != null)
         {
             var sr = selectionIndicator.GetComponent<SpriteRenderer>();
             if (sr != null && sr.sprite != null)
             {
-                Vector2 spriteSizeWorld = sr.sprite.bounds.size; // size in world units when scale = 1
-                Vector3 cellSize = grid.cellSize;
-                Vector3 gridScale = grid.transform.localScale;
-                // Compensate for grid scale
-                float targetWidth = cellSize.x * gridScale.x;
-                float targetHeight = cellSize.y * gridScale.y;
-                float scaleX = (spriteSizeWorld.x > 0f) ? targetWidth / spriteSizeWorld.x : 1f;
-                float scaleY = (spriteSizeWorld.y > 0f) ? targetHeight / spriteSizeWorld.y : 1f;
-                selectionIndicator.transform.localScale = new Vector3(scaleX, scaleY, 1f) * selectionScaleMultiplier;
+                Vector3 finalScale;
+                
+                if (useInspectorScaleAsBase)
+                {
+                    // Use the Inspector scale values as the base
+                    finalScale = transform.localScale * selectionScaleMultiplier;
+                    Debug.Log($"[TilemapInteractionManager] Using Inspector scale as base: {transform.localScale} -> {finalScale}");
+                }
+                else
+                {
+                    // Calculate scale from grid cell size (original behavior)
+                    Vector2 spriteSizeWorld = sr.sprite.bounds.size; // size in world units when scale = 1
+                    Vector3 cellSize = grid.cellSize;
+                    Vector3 gridScale = grid.transform.localScale;
+                    // Compensate for grid scale
+                    float targetWidth = cellSize.x * gridScale.x;
+                    float targetHeight = cellSize.y * gridScale.y;
+                    float scaleX = (spriteSizeWorld.x > 0f) ? targetWidth / spriteSizeWorld.x : 1f;
+                    float scaleY = (spriteSizeWorld.y > 0f) ? targetHeight / spriteSizeWorld.y : 1f;
+                    
+                    finalScale = new Vector3(scaleX, scaleY, 1f) * selectionScaleMultiplier;
+                    Debug.Log($"[TilemapInteractionManager] Calculated scale from grid: Sprite:{spriteSizeWorld} -> Target:{targetWidth:F3},{targetHeight:F3} Scale:{scaleX:F3},{scaleY:F3}");
+                }
+                
+                // Apply scale normalization if enabled
+                if (autoNormalizeScale)
+                {
+                    finalScale = NormalizeScale(finalScale);
+                }
+                
+                selectionIndicator.transform.localScale = finalScale;
 
                 // Align by setting local rotation (so inspector offset is honored)
                 selectionIndicator.transform.localRotation = Quaternion.Euler(0f, 0f, selectionRotationOffsetDegrees);
 
-                Debug.Log($"[TilemapInteractionManager] Scaled hex indicator to cell size. Sprite:{spriteSizeWorld} -> Target:{targetWidth:F3},{targetHeight:F3} Scale:{scaleX:F3},{scaleY:F3}");
+                Debug.Log($"[TilemapInteractionManager] Final scale: {finalScale}");
             }
         }
         
@@ -555,21 +583,41 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
             selectionIndicator.transform.localRotation = Quaternion.Euler(0f, 0f, selectionRotationOffsetDegrees);
             selectionIndicator.SetActive(true);
             
-            // Update scale precisely to cell size
+            // Update scale based on settings
             if (grid != null)
             {
                 var sr = selectionIndicator.GetComponent<SpriteRenderer>();
                 if (sr != null && sr.sprite != null)
                 {
-                    Vector2 spriteSizeWorld = sr.sprite.bounds.size;
-                    Vector3 cellSize = grid.cellSize;
-                    Vector3 gridScale = grid.transform.localScale;
-                    float targetWidth = cellSize.x * gridScale.x;
-                    float targetHeight = cellSize.y * gridScale.y;
-                    float scaleX = (spriteSizeWorld.x > 0f) ? targetWidth / spriteSizeWorld.x : 1f;
-                    float scaleY = (spriteSizeWorld.y > 0f) ? targetHeight / spriteSizeWorld.y : 1f;
-                    selectionIndicator.transform.localScale = new Vector3(scaleX, scaleY, 1f) * selectionScaleMultiplier;
-                    Debug.Log($"[TilemapInteractionManager] Updated indicator scale to {scaleX:F3},{scaleY:F3} at position {worldPosition}");
+                    Vector3 finalScale;
+                    
+                    if (useInspectorScaleAsBase)
+                    {
+                        // Use the Inspector scale values as the base
+                        finalScale = transform.localScale * selectionScaleMultiplier;
+                    }
+                    else
+                    {
+                        // Calculate scale from grid cell size (original behavior)
+                        Vector2 spriteSizeWorld = sr.sprite.bounds.size;
+                        Vector3 cellSize = grid.cellSize;
+                        Vector3 gridScale = grid.transform.localScale;
+                        float targetWidth = cellSize.x * gridScale.x;
+                        float targetHeight = cellSize.y * gridScale.y;
+                        float scaleX = (spriteSizeWorld.x > 0f) ? targetWidth / spriteSizeWorld.x : 1f;
+                        float scaleY = (spriteSizeWorld.y > 0f) ? targetHeight / spriteSizeWorld.y : 1f;
+                        
+                        finalScale = new Vector3(scaleX, scaleY, 1f) * selectionScaleMultiplier;
+                    }
+                    
+                    // Apply scale normalization if enabled
+                    if (autoNormalizeScale)
+                    {
+                        finalScale = NormalizeScale(finalScale);
+                    }
+                    
+                    selectionIndicator.transform.localScale = finalScale;
+                    Debug.Log($"[TilemapInteractionManager] Updated indicator scale to {finalScale} at position {worldPosition}");
                 }
             }
         }
@@ -1389,7 +1437,32 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
         }
         
         Debug.Log("[TilemapInteractionManager] ===== FINE-TUNING COMPLETE =====");
-        Debug.Log("[TilemapInteractionManager] Check if the selection indicator is now properly aligned");
-        Debug.Log("[TilemapInteractionManager] If still misaligned, we may need to adjust the hexagon orientation");
-    }
-} 
+                 Debug.Log("[TilemapInteractionManager] Check if the selection indicator is now properly aligned");
+         Debug.Log("[TilemapInteractionManager] If still misaligned, we may need to adjust the hexagon orientation");
+     }
+     
+     /// <summary>
+     /// Normalizes the scale to prevent oversized selection indicators
+     /// </summary>
+     private Vector3 NormalizeScale(Vector3 scale)
+     {
+         Vector3 normalizedScale = scale;
+         
+         // If any component exceeds the maximum scale value, normalize it
+         if (Mathf.Abs(scale.x) > maxScaleValue || Mathf.Abs(scale.y) > maxScaleValue)
+         {
+             float maxComponent = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y));
+             float scaleFactor = maxScaleValue / maxComponent;
+             
+             normalizedScale = new Vector3(
+                 scale.x * scaleFactor,
+                 scale.y * scaleFactor,
+                 scale.z
+             );
+             
+             Debug.Log($"[TilemapInteractionManager] Normalized scale from {scale} to {normalizedScale} (max: {maxScaleValue})");
+         }
+         
+         return normalizedScale;
+     }
+ }  

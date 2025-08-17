@@ -1750,9 +1750,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   allAvailableCards: []
-  deckSize: 20
+  deckSize: 25
   handSize: 5
-  cardsPerTurn: 2
+  cardsPerTurn: 3
   hasConfirmedStartingHand: 0
 --- !u!4 &903537708
 Transform:

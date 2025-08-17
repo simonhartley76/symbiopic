@@ -11,7 +11,7 @@ public class TileInfoPanelAutoBinder : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void EnsurePanelBound()
     {
-        // NEW: Check if we already have MapTileInfoUI components in the scene
+        // Check if we already have MapTileInfoUI components in the scene
         var existingComponents = Object.FindObjectsByType<MapTileInfoUI>(FindObjectsSortMode.None);
         if (existingComponents.Length > 0)
         {
@@ -31,7 +31,7 @@ public class TileInfoPanelAutoBinder : MonoBehaviour
 
         if (existing == null)
         {
-            // NEW: Only add if the panel is active and we don't have any other MapTileInfoUI components
+            // Only add if the panel is active and we don't have any other MapTileInfoUI components
             if (panel.activeInHierarchy)
             {
                 existing = panel.AddComponent<MapTileInfoUI>();
@@ -49,24 +49,25 @@ public class TileInfoPanelAutoBinder : MonoBehaviour
         }
 
         // If the panel was visible before adding, restore visibility at end of frame
-        if (wasActive && existing != null && panel.activeInHierarchy)
+        if (wasActive && existing != null)
         {
-            // NEW: Check if the GameObject is still active before starting coroutine
-            if (panel != null && panel.activeInHierarchy)
-            {
-                existing.StartCoroutine(RestoreVisibilityNextFrame(panel));
-            }
+            // Use a coroutine to restore visibility at the end of frame
+            var coroutineRunner = new GameObject("AutoBinderCoroutineRunner");
+            coroutineRunner.AddComponent<MonoBehaviour>().StartCoroutine(RestorePanelVisibility(panel, coroutineRunner));
         }
     }
-
-    private static IEnumerator RestoreVisibilityNextFrame(GameObject panel)
+    
+    private static System.Collections.IEnumerator RestorePanelVisibility(GameObject panel, GameObject runner)
     {
-        // Wait a frame so Awake() on MapTileInfoUI can run
-        yield return null;
-        if (panel != null && panel.activeInHierarchy)
+        yield return new WaitForEndOfFrame();
+        if (panel != null)
         {
             panel.SetActive(true);
-            Debug.Log("[TileInfoPanelAutoBinder] Restored TileInfoPanel visibility.");
+            Debug.Log("[TileInfoPanelAutoBinder] Restored panel visibility.");
+        }
+        if (runner != null)
+        {
+            Object.DestroyImmediate(runner);
         }
     }
 }

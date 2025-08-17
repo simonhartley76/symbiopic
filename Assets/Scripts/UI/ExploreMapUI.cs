@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using UnityEngine.Tilemaps;
 using TMPro;
 using System.Collections;
+using System.Linq; // Added for .Where()
 
 /// <summary>
 /// UI controller for the ExploreMap scene
@@ -50,10 +51,75 @@ public class ExploreMapUI : MonoBehaviour
         // Fix raycast blocking issues that prevent button clicks
         FixRaycastBlockingIssues();
         
+        // Ensure tile info panel is hidden on scene load
+        EnsureTileInfoPanelHiddenOnStart();
+        
         UpdateUI();
         
         // Ensure tile info buttons work after a short delay to allow full initialization
         StartCoroutine(EnsureTileInfoButtonsWorkDelayed());
+        
+        // Additional delay to ensure all components are properly initialized
+        StartCoroutine(DelayedTileInfoPanelCheck());
+    }
+    
+    private System.Collections.IEnumerator DelayedTileInfoPanelCheck()
+    {
+        // Wait for a few frames to ensure all components are initialized
+        yield return new WaitForSeconds(0.1f);
+        
+        Debug.Log("[ExploreMapUI] Performing delayed tile info panel check...");
+        
+        // Force hide any visible tile info panels
+        var allTileInfoPanels = FindObjectsByType<GameObject>(FindObjectsSortMode.None)
+            .Where(go => go.name.Contains("TileInfoPanel") || go.name.Contains("Tile Info"))
+            .ToArray();
+            
+        foreach (var panel in allTileInfoPanels)
+        {
+            if (panel.activeInHierarchy)
+            {
+                Debug.Log($"[ExploreMapUI] Delayed hiding of tile info panel: {panel.name}");
+                panel.SetActive(false);
+            }
+        }
+        
+        // Also ensure any MapTileInfoUI components are properly initialized
+        var tileInfoUI = FindFirstObjectByType<MapTileInfoUI>();
+        if (tileInfoUI != null)
+        {
+            Debug.Log("[ExploreMapUI] Delayed check - found MapTileInfoUI, ensuring proper initialization");
+            tileInfoUI.SendMessage("ForceHidePanel", SendMessageOptions.DontRequireReceiver);
+        }
+        
+        Debug.Log("[ExploreMapUI] Delayed tile info panel check complete");
+    }
+    
+    private void EnsureTileInfoPanelHiddenOnStart()
+    {
+        Debug.Log("[ExploreMapUI] Ensuring tile info panel is hidden on scene load...");
+        
+        // Find and hide any visible TileInfoPanel GameObjects
+        var allTileInfoPanels = FindObjectsByType<GameObject>(FindObjectsSortMode.None)
+            .Where(go => go.name.Contains("TileInfoPanel") || go.name.Contains("Tile Info"))
+            .ToArray();
+            
+        foreach (var panel in allTileInfoPanels)
+        {
+            if (panel.activeInHierarchy)
+            {
+                Debug.Log($"[ExploreMapUI] Hiding tile info panel on scene load: {panel.name}");
+                panel.SetActive(false);
+            }
+        }
+        
+        // Also ensure any MapTileInfoUI components are properly initialized
+        var tileInfoUI = FindFirstObjectByType<MapTileInfoUI>();
+        if (tileInfoUI != null)
+        {
+            Debug.Log("[ExploreMapUI] Found MapTileInfoUI, ensuring proper initialization");
+            tileInfoUI.SendMessage("ForceHidePanel", SendMessageOptions.DontRequireReceiver);
+        }
     }
     
     private void ValidateReferences()

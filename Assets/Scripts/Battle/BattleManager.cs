@@ -48,9 +48,9 @@ public class BattleManager : MonoBehaviour
     public Color highlightColor = new Color(0.2f, 0.8f, 0.2f, 0.3f);
     public Color normalColor = new Color(1f, 1f, 1f, 0f);
     
-    private int currentEnergy = 4; // Option A: Increased from 3
-    private int maxEnergy = 4;     // Option A: Increased from 3
-    private int maxHandSize = 4;   // Option A: Reduced from 5
+    private int currentEnergy = 5; // Increased from 4 for better balance
+    private int maxEnergy = 5;     // Increased from 4 for better balance
+    private int maxHandSize = 5;   // Increased from 4 for better options
     private int currentRound = 1;
     private bool isPlayerTurn = true;
     private CardUI draggedCard;
@@ -89,9 +89,9 @@ public class BattleManager : MonoBehaviour
         // Randomize enemy HP and intent for variety
         if (enemy != null)
         {
-            enemy.MaxHP = Random.Range(18, 28);
+            enemy.MaxHP = Random.Range(15, 22); // Reduced from 18-28 for better balance
             enemy.CurrentHP = enemy.MaxHP;
-            enemy.NextIntentDamage = Random.Range(4, 9);
+            enemy.NextIntentDamage = Random.Range(3, 7); // Reduced from 4-9 for better balance
         }
 
         // Apply pending reward to player deck immediately if it's a card,

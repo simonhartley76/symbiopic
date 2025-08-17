@@ -23,6 +23,9 @@ public class CardSO : ScriptableObject
     public int healingAmount;
     public int energyGain;
     public int damageAmount;
+    public int hitCount = 1; // Number of times to hit (for multi-hit attacks)
+    public int ignoreBlock = 0; // Amount of block to ignore
+    public int drawCards = 0; // Number of cards to draw
     
     [Header("Visual Effects")]
     public GameObject cardEffectPrefab;

@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using Cards;
 
@@ -1409,9 +1410,9 @@ public class HomeBaseUI : MonoBehaviour
     
     private void ConfirmStartingHand()
     {
-        if (selectedHand.Count != 4) // Option A: Reduced from 5
+        if (selectedHand.Count != 5) // Increased from 4 for better balance
         {
-            Debug.LogWarning("Must select exactly 4 cards for your starting hand!");
+            Debug.LogWarning("Must select exactly 5 cards for your starting hand!");
             return;
         }
         
@@ -1438,7 +1439,94 @@ public class HomeBaseUI : MonoBehaviour
         UpdateHandCount();
     }
     
+    /// <summary>
+    /// Suggests a balanced starting hand with more attack cards for better battle success
+    /// </summary>
+    private void SuggestBalancedHand()
+    {
+        if (PlayerDeckManager.Instance == null || currentDeck == null || currentDeck.Count == 0)
+        {
+            Debug.LogWarning("[HomeBaseUI] Cannot suggest balanced hand - no deck available");
+            return;
+        }
+        
+        var suggestedHand = new List<CardSO>();
+        var attackCards = currentDeck.Where(c => c.cardType == CardType.Fight && c.basePower > 0).ToList();
+        var defensiveCards = currentDeck.Where(c => c.cardType == CardType.Fight && c.baseHealing > 0).ToList();
+        var utilityCards = currentDeck.Where(c => !(c.cardType == CardType.Fight && (c.basePower > 0 || c.baseHealing > 0))).ToList();
+        
+        // Suggest 70% attack, 20% defensive, 10% utility
+        int targetAttackCards = Mathf.RoundToInt(5 * 0.7f); // 3-4 attack cards
+        int targetDefensiveCards = Mathf.RoundToInt(5 * 0.2f); // 1 defensive card
+        int targetUtilityCards = Mathf.RoundToInt(5 * 0.1f); // 0-1 utility card
+        
+        // Add attack cards first
+        for (int i = 0; i < Mathf.Min(targetAttackCards, attackCards.Count); i++)
+        {
+            suggestedHand.Add(attackCards[i]);
+        }
+        
+        // Add defensive cards
+        for (int i = 0; i < Mathf.Min(targetDefensiveCards, defensiveCards.Count); i++)
+        {
+            suggestedHand.Add(defensiveCards[i]);
+        }
+        
+        // Add utility cards
+        for (int i = 0; i < Mathf.Min(targetUtilityCards, utilityCards.Count); i++)
+        {
+            suggestedHand.Add(utilityCards[i]);
+        }
+        
+        // If we don't have enough, fill with more attack cards
+        while (suggestedHand.Count < 5 && attackCards.Count > 0)
+        {
+            var remainingAttackCards = attackCards.Where(c => !suggestedHand.Contains(c)).ToList();
+            if (remainingAttackCards.Count > 0)
+            {
+                suggestedHand.Add(remainingAttackCards[0]);
+            }
+            else
+            {
+                break;
+            }
+        }
+        
+        // If still not enough, add any remaining cards
+        while (suggestedHand.Count < 5 && currentDeck.Count > 0)
+        {
+            var remainingCards = currentDeck.Where(c => !suggestedHand.Contains(c)).ToList();
+            if (remainingCards.Count > 0)
+            {
+                suggestedHand.Add(remainingCards[0]);
+            }
+            else
+            {
+                break;
+            }
+        }
+        
+        Debug.Log($"[HomeBaseUI] Suggested balanced hand - Attack: {suggestedHand.Count(c => c.cardType == CardType.Fight && c.basePower > 0)}, " +
+                  $"Defensive: {suggestedHand.Count(c => c.cardType == CardType.Fight && c.baseHealing > 0)}, " +
+                  $"Utility: {suggestedHand.Count(c => !(c.cardType == CardType.Fight && (c.basePower > 0 || c.baseHealing > 0)))}");
+        
+        // Auto-select the suggested hand
+        selectedHand.Clear();
+        selectedHand.AddRange(suggestedHand);
+        DisplayHand();
+        
+        Debug.Log("[HomeBaseUI] Balanced hand suggestion applied!");
+    }
+    
 
+    
+    [ContextMenu("Suggest Balanced Hand")]
+    public void SuggestBalancedHandManual()
+    {
+        Debug.Log("[HomeBaseUI] Manually suggesting balanced hand...");
+        SuggestBalancedHand();
+        Debug.Log("[HomeBaseUI] Balanced hand suggestion complete!");
+    }
     
     private void TestDeck()
     {
@@ -1463,9 +1551,9 @@ public class HomeBaseUI : MonoBehaviour
             {
                 // Check if hand is already full
                 List<CardSO> currentHand = PlayerDeckManager.Instance.GetCurrentHand();
-                if (currentHand != null && currentHand.Count >= 4) // Option A: Reduced from 5
+                if (currentHand != null && currentHand.Count >= 5) // Increased from 4 for better balance
                 {
-                    Debug.Log("[HomeBaseUI] Cannot add more cards - hand is full (4 cards maximum)");
+                    Debug.Log("[HomeBaseUI] Cannot add more cards - hand is full (5 cards maximum)");
                     return;
                 }
 
@@ -1670,7 +1758,74 @@ public class HomeBaseUI : MonoBehaviour
             basicHeal.canBeModified = true;
             fallbackCards.Add(basicHeal);
             
-            // Add a few more cards for variety
+            // Add more attack cards for better balance
+            // Strong Attack
+            var strongAttack = ScriptableObject.CreateInstance<CardSO>();
+            strongAttack.cardName = "Strong Attack";
+            strongAttack.description = "Deal 8 damage to target";
+            strongAttack.cardType = CardType.Fight;
+            strongAttack.rarity = Rarity.Common;
+            strongAttack.energyCost = 2;
+            strongAttack.basePower = 8;
+            strongAttack.baseHealing = 0;
+            strongAttack.isConsumable = false;
+            strongAttack.canBeModified = true;
+            fallbackCards.Add(strongAttack);
+            
+            // Quick Strike
+            var quickStrike = ScriptableObject.CreateInstance<CardSO>();
+            quickStrike.cardName = "Quick Strike";
+            quickStrike.description = "Deal 3 damage to target";
+            quickStrike.cardType = CardType.Fight;
+            quickStrike.rarity = Rarity.Common;
+            quickStrike.energyCost = 0;
+            quickStrike.basePower = 3;
+            quickStrike.baseHealing = 0;
+            quickStrike.isConsumable = false;
+            quickStrike.canBeModified = true;
+            fallbackCards.Add(quickStrike);
+            
+            // Heavy Strike
+            var heavyStrike = ScriptableObject.CreateInstance<CardSO>();
+            heavyStrike.cardName = "Heavy Strike";
+            heavyStrike.description = "Deal 12 damage to target";
+            heavyStrike.cardType = CardType.Fight;
+            heavyStrike.rarity = Rarity.Common;
+            heavyStrike.energyCost = 3;
+            heavyStrike.basePower = 12;
+            heavyStrike.baseHealing = 0;
+            heavyStrike.isConsumable = false;
+            heavyStrike.canBeModified = true;
+            fallbackCards.Add(heavyStrike);
+            
+            // Rapid Strike
+            var rapidStrike = ScriptableObject.CreateInstance<CardSO>();
+            rapidStrike.cardName = "Rapid Strike";
+            rapidStrike.description = "Deal 4 damage twice to target";
+            rapidStrike.cardType = CardType.Fight;
+            rapidStrike.rarity = Rarity.Common;
+            rapidStrike.energyCost = 2;
+            rapidStrike.basePower = 4;
+            rapidStrike.baseHealing = 0;
+            rapidStrike.isConsumable = false;
+            rapidStrike.canBeModified = true;
+            rapidStrike.hitCount = 2; // Deal damage twice
+            fallbackCards.Add(rapidStrike);
+            
+            // Piercing Strike
+            var piercingStrike = ScriptableObject.CreateInstance<CardSO>();
+            piercingStrike.cardName = "Piercing Strike";
+            piercingStrike.description = "Deal 6 damage, ignore 2 block";
+            piercingStrike.cardType = CardType.Fight;
+            piercingStrike.rarity = Rarity.Common;
+            piercingStrike.energyCost = 1;
+            piercingStrike.basePower = 6;
+            piercingStrike.baseHealing = 0;
+            piercingStrike.isConsumable = false;
+            piercingStrike.canBeModified = true;
+            piercingStrike.ignoreBlock = 2; // Ignore 2 block
+            fallbackCards.Add(piercingStrike);
+            
             // Energy Card
             var energyCard = ScriptableObject.CreateInstance<CardSO>();
             energyCard.cardName = "Energy Boost";
@@ -1697,6 +1852,34 @@ public class HomeBaseUI : MonoBehaviour
             exploreCard.isConsumable = false;
             exploreCard.canBeModified = true;
             fallbackCards.Add(exploreCard);
+            
+            // Defensive Stance
+            var defensiveStance = ScriptableObject.CreateInstance<CardSO>();
+            defensiveStance.cardName = "Defensive Stance";
+            defensiveStance.description = "Gain 8 block, draw 1 card";
+            defensiveStance.cardType = CardType.Fight;
+            defensiveStance.rarity = Rarity.Common;
+            defensiveStance.energyCost = 1;
+            defensiveStance.basePower = 0;
+            defensiveStance.baseHealing = 8;
+            defensiveStance.isConsumable = false;
+            defensiveStance.canBeModified = true;
+            defensiveStance.drawCards = 1; // Draw 1 card
+            fallbackCards.Add(defensiveStance);
+            
+            // Battle Rage
+            var battleRage = ScriptableObject.CreateInstance<CardSO>();
+            battleRage.cardName = "Battle Rage";
+            battleRage.description = "Deal 7 damage, gain 1 energy";
+            battleRage.cardType = CardType.Fight;
+            battleRage.rarity = Rarity.Common;
+            battleRage.energyCost = 1;
+            battleRage.basePower = 7;
+            battleRage.baseHealing = 0;
+            battleRage.isConsumable = false;
+            battleRage.canBeModified = true;
+            battleRage.energyGain = 1; // Gain 1 energy
+            fallbackCards.Add(battleRage);
             
             // Add all fallback cards to the deck manager
             foreach (var card in fallbackCards)

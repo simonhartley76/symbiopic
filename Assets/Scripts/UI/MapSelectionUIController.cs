@@ -25,6 +25,9 @@ public class MapSelectionUIController : MonoBehaviour
             tileInfoUI.OnOpened += () => Debug.Log("[MapSelectionUIController] Tile info panel opened");
             tileInfoUI.OnClosed += () => Debug.Log("[MapSelectionUIController] Tile info panel closed");
         }
+        
+        // Ensure we don't have duplicate event subscriptions
+        Debug.Log("[MapSelectionUIController] Awake - checking for duplicate subscriptions");
     }
 
     private void OnEnable()
@@ -32,7 +35,10 @@ public class MapSelectionUIController : MonoBehaviour
         // Subscribe to TilemapInteractionManager events if present
         if (tilemapInteractionManager != null)
         {
+            // Unsubscribe first to prevent duplicate subscriptions
+            tilemapInteractionManager.OnTileSelected -= HandleTilemapTileSelected;
             tilemapInteractionManager.OnTileSelected += HandleTilemapTileSelected;
+            Debug.Log("[MapSelectionUIController] Subscribed to TilemapInteractionManager tile selection events");
         }
 
         // Subscribe to any existing HexTileSelectors in scene

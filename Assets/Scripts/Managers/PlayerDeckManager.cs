@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections.Generic;
+using System.Linq;
 using Cards;
 
 [DefaultExecutionOrder(-200)] // Run before CardSetupManager
@@ -11,11 +12,11 @@ public class PlayerDeckManager : MonoBehaviour
 
     [Header("Deck Settings")]
     [SerializeField] private List<CardSO> allAvailableCards = new List<CardSO>();
-    [SerializeField] private int deckSize = 15; // Option A: Reduced from 20
-    [SerializeField] private int handSize = 4;  // Option A: Reduced from 5
+    [SerializeField] private int deckSize = 25; // Increased from 15 for better balance
+    [SerializeField] private int handSize = 5;  // Increased from 4 for better options
     
-    // Option A: Progressive drawing system
-    [SerializeField] private int cardsPerTurn = 2; // Draw 2 new cards per turn instead of full hand
+    // Progressive drawing system
+    [SerializeField] private int cardsPerTurn = 3; // Draw 3 new cards per turn for better card flow
 
     [Header("Starting Hand Management")]
     [SerializeField] private bool hasConfirmedStartingHand = false;
@@ -114,23 +115,19 @@ public class PlayerDeckManager : MonoBehaviour
             currentHand.Clear();
             Debug.Log("[PlayerDeckManager] Cleared existing deck and hand.");
 
-            // Add cards to deck
-            int cardsToAdd = Mathf.Min(deckSize, allAvailableCards.Count);
-            Debug.Log($"[PlayerDeckManager] Adding {cardsToAdd} cards to deck from {allAvailableCards.Count} available cards.");
+            // Create a balanced deck with more attack cards
+            var balancedCards = CreateBalancedDeck();
+            int cardsToAdd = Mathf.Min(deckSize, balancedCards.Count);
             
             for (int i = 0; i < cardsToAdd; i++)
             {
-                if (allAvailableCards[i] != null)
+                if (balancedCards[i] != null)
                 {
-                    currentDeck.Add(allAvailableCards[i]);
-                    Debug.Log($"[PlayerDeckManager] Added card to deck: {allAvailableCards[i].cardName}");
-                }
-                else
-                {
-                    Debug.LogWarning($"[PlayerDeckManager] Null card found at index {i} in allAvailableCards!");
+                    currentDeck.Add(balancedCards[i]);
+                    Debug.Log($"[PlayerDeckManager] Added balanced card to deck: {balancedCards[i].cardName}");
                 }
             }
-            Debug.Log($"[PlayerDeckManager] Added {cardsToAdd} cards to deck.");
+            Debug.Log($"[PlayerDeckManager] Added {cardsToAdd} balanced cards to deck.");
 
             // Draw initial hand
             DrawInitialHand();
@@ -143,6 +140,80 @@ public class PlayerDeckManager : MonoBehaviour
             // Even if there's an error, mark as initialized to prevent infinite retries
             isInitialized = true;
         }
+    }
+    
+    /// <summary>
+    /// Creates a balanced deck with more attack cards for better battle success
+    /// </summary>
+    private List<CardSO> CreateBalancedDeck()
+    {
+        var balancedCards = new List<CardSO>();
+        var attackCards = new List<CardSO>();
+        var defensiveCards = new List<CardSO>();
+        var utilityCards = new List<CardSO>();
+        
+        // Categorize all available cards
+        foreach (var card in allAvailableCards)
+        {
+            if (card == null) continue;
+            
+            if (card.cardType == CardType.Fight && card.basePower > 0)
+            {
+                attackCards.Add(card);
+            }
+            else if (card.cardType == CardType.Fight && card.baseHealing > 0)
+            {
+                defensiveCards.Add(card);
+            }
+            else
+            {
+                utilityCards.Add(card);
+            }
+        }
+        
+        Debug.Log($"[PlayerDeckManager] Categorized cards - Attack: {attackCards.Count}, Defensive: {defensiveCards.Count}, Utility: {utilityCards.Count}");
+        
+        // Ensure we have a good mix: 60% attack, 25% defensive, 15% utility
+        int targetAttackCards = Mathf.RoundToInt(deckSize * 0.6f);
+        int targetDefensiveCards = Mathf.RoundToInt(deckSize * 0.25f);
+        int targetUtilityCards = Mathf.RoundToInt(deckSize * 0.15f);
+        
+        // Add attack cards first (most important for winning battles)
+        for (int i = 0; i < Mathf.Min(targetAttackCards, attackCards.Count); i++)
+        {
+            balancedCards.Add(attackCards[i]);
+        }
+        
+        // Add defensive cards
+        for (int i = 0; i < Mathf.Min(targetDefensiveCards, defensiveCards.Count); i++)
+        {
+            balancedCards.Add(defensiveCards[i]);
+        }
+        
+        // Add utility cards
+        for (int i = 0; i < Mathf.Min(targetUtilityCards, utilityCards.Count); i++)
+        {
+            balancedCards.Add(utilityCards[i]);
+        }
+        
+        // If we don't have enough cards, duplicate some attack cards to fill the deck
+        while (balancedCards.Count < deckSize && attackCards.Count > 0)
+        {
+            int randomIndex = Random.Range(0, attackCards.Count);
+            balancedCards.Add(attackCards[randomIndex]);
+        }
+        
+        // Shuffle the balanced deck
+        for (int i = balancedCards.Count - 1; i > 0; i--)
+        {
+            int randomIndex = Random.Range(0, i + 1);
+            var temp = balancedCards[i];
+            balancedCards[i] = balancedCards[randomIndex];
+            balancedCards[randomIndex] = temp;
+        }
+        
+        Debug.Log($"[PlayerDeckManager] Created balanced deck with {balancedCards.Count} cards");
+        return balancedCards;
     }
 
     public void InitializeDeck(List<CardSO> specificCards)
@@ -186,18 +257,109 @@ public class PlayerDeckManager : MonoBehaviour
         try
         {
             Debug.Log("[PlayerDeckManager] Drawing initial hand...");
-            // Option A: Start with NO cards - player must choose their starting hand
-            int initialHandSize = 0; // Player must drag cards to hand
-            Debug.Log($"[PlayerDeckManager] Starting with {initialHandSize} cards - player must choose starting hand.");
             
-            // Don't draw any cards automatically - let the player choose
+            if (currentDeck == null || currentDeck.Count == 0)
+            {
+                Debug.LogWarning("[PlayerDeckManager] No cards in deck to draw from!");
+                return;
+            }
+
+            // Draw a balanced initial hand with more attack cards
+            var balancedHand = DrawBalancedHand();
             currentHand.Clear();
-            Debug.Log($"[PlayerDeckManager] Initial hand is empty - player must select cards.");
+            currentHand.AddRange(balancedHand);
+            
+            Debug.Log($"[PlayerDeckManager] Balanced initial hand drawn. Hand size: {currentHand.Count}, Deck remaining: {currentDeck.Count}");
         }
         catch (System.Exception e)
         {
             Debug.LogError($"[PlayerDeckManager] Error in DrawInitialHand: {e.Message}\n{e.StackTrace}");
         }
+    }
+    
+    /// <summary>
+    /// Draws a balanced initial hand with more attack cards for better battle success
+    /// </summary>
+    private List<CardSO> DrawBalancedHand()
+    {
+        var balancedHand = new List<CardSO>();
+        var attackCards = new List<CardSO>();
+        var defensiveCards = new List<CardSO>();
+        var utilityCards = new List<CardSO>();
+        
+        // Categorize cards in the deck
+        foreach (var card in currentDeck)
+        {
+            if (card == null) continue;
+            
+            if (card.cardType == CardType.Fight && card.basePower > 0)
+            {
+                attackCards.Add(card);
+            }
+            else if (card.cardType == CardType.Fight && card.baseHealing > 0)
+            {
+                defensiveCards.Add(card);
+            }
+            else
+            {
+                utilityCards.Add(card);
+            }
+        }
+        
+        // Ensure we have a good mix in the starting hand: 70% attack, 20% defensive, 10% utility
+        int targetAttackCards = Mathf.RoundToInt(handSize * 0.7f);
+        int targetDefensiveCards = Mathf.RoundToInt(handSize * 0.2f);
+        int targetUtilityCards = Mathf.RoundToInt(handSize * 0.1f);
+        
+        // Add attack cards first (most important for winning battles)
+        for (int i = 0; i < Mathf.Min(targetAttackCards, attackCards.Count); i++)
+        {
+            balancedHand.Add(attackCards[i]);
+            currentDeck.Remove(attackCards[i]);
+        }
+        
+        // Add defensive cards
+        for (int i = 0; i < Mathf.Min(targetDefensiveCards, defensiveCards.Count); i++)
+        {
+            balancedHand.Add(defensiveCards[i]);
+            currentDeck.Remove(defensiveCards[i]);
+        }
+        
+        // Add utility cards
+        for (int i = 0; i < Mathf.Min(targetUtilityCards, utilityCards.Count); i++)
+        {
+            balancedHand.Add(utilityCards[i]);
+            currentDeck.Remove(utilityCards[i]);
+        }
+        
+        // If we don't have enough cards, fill with remaining attack cards
+        while (balancedHand.Count < handSize && attackCards.Count > 0)
+        {
+            var remainingAttackCards = attackCards.Where(c => currentDeck.Contains(c)).ToList();
+            if (remainingAttackCards.Count > 0)
+            {
+                var card = remainingAttackCards[0];
+                balancedHand.Add(card);
+                currentDeck.Remove(card);
+            }
+            else
+            {
+                break;
+            }
+        }
+        
+        // If still not enough, add any remaining cards
+        while (balancedHand.Count < handSize && currentDeck.Count > 0)
+        {
+            balancedHand.Add(currentDeck[0]);
+            currentDeck.RemoveAt(0);
+        }
+        
+        Debug.Log($"[PlayerDeckManager] Created balanced hand - Attack: {balancedHand.Count(c => c.cardType == CardType.Fight && c.basePower > 0)}, " +
+                  $"Defensive: {balancedHand.Count(c => c.cardType == CardType.Fight && c.baseHealing > 0)}, " +
+                  $"Utility: {balancedHand.Count(c => !(c.cardType == CardType.Fight && (c.basePower > 0 || c.baseHealing > 0)))}");
+        
+        return balancedHand;
     }
 
     // Option A: Progressive drawing system
