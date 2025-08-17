@@ -75,6 +75,10 @@ public class SceneController : MonoBehaviour
         if (isLoadingScene) return;
         
         Debug.Log("[SceneController] Going to ExploreMap...");
+        
+        // Save progress before transitioning to preserve current game state
+        SaveSystem.SaveProgress();
+        
         LoadScene(exploreMapSceneName);
     }
     

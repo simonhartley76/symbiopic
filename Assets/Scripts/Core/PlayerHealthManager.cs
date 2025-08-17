@@ -43,6 +43,9 @@ public class PlayerHealthManager : MonoBehaviour
     
     private void Start()
     {
+        // Try to load saved health first
+        LoadSavedHealth();
+        
         // Initialize health if not already set
         if (currentHealth <= 0)
         {
@@ -50,6 +53,38 @@ public class PlayerHealthManager : MonoBehaviour
         }
         
         Debug.Log($"[PlayerHealthManager] Player health initialized: {currentHealth}/{maxHealth}");
+    }
+    
+    /// <summary>
+    /// Load saved health from PlayerPrefs if available
+    /// </summary>
+    private void LoadSavedHealth()
+    {
+        try
+        {
+            // Check if there's saved health data
+            if (PlayerPrefs.HasKey("Symbiopic_Save_PlayerHealth") && PlayerPrefs.HasKey("Symbiopic_Save_PlayerMaxHealth"))
+            {
+                int savedHealth = PlayerPrefs.GetInt("Symbiopic_Save_PlayerHealth", maxHealth);
+                int savedMaxHealth = PlayerPrefs.GetInt("Symbiopic_Save_PlayerMaxHealth", maxHealth);
+                
+                // Only load if the saved values are valid
+                if (savedHealth > 0 && savedMaxHealth > 0)
+                {
+                    maxHealth = savedMaxHealth;
+                    currentHealth = Mathf.Min(savedHealth, savedMaxHealth);
+                    Debug.Log($"[PlayerHealthManager] Loaded saved health: {currentHealth}/{maxHealth}");
+                    return;
+                }
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"[PlayerHealthManager] Error loading saved health: {e.Message}");
+        }
+        
+        // If no saved data or error, use default values
+        Debug.Log($"[PlayerHealthManager] Using default health values: {currentHealth}/{maxHealth}");
     }
     
     /// <summary>
@@ -246,5 +281,16 @@ public class PlayerHealthManager : MonoBehaviour
         isDead = false;
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
         Debug.Log("[PlayerHealthManager] Reset to new game completed.");
+    }
+    
+    /// <summary>
+    /// Refresh health display and notify UI components
+    /// Useful when returning to a scene to ensure UI is up to date
+    /// </summary>
+    public void RefreshHealthDisplay()
+    {
+        // Notify all listeners of current health state
+        OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        Debug.Log($"[PlayerHealthManager] Health display refreshed: {currentHealth}/{maxHealth}");
     }
 }

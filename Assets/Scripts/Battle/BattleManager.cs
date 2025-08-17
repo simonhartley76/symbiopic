@@ -48,8 +48,9 @@ public class BattleManager : MonoBehaviour
     public Color highlightColor = new Color(0.2f, 0.8f, 0.2f, 0.3f);
     public Color normalColor = new Color(1f, 1f, 1f, 0f);
     
-    private int currentEnergy = 5; // Increased from 4 for better balance
-    private int maxEnergy = 5;     // Increased from 4 for better balance
+    // Battle energy is separate from explore map energy
+    private int currentEnergy = 5; // Battle energy per turn
+    private int maxEnergy = 5;     // Battle energy per turn
     private int maxHandSize = 5;   // Increased from 4 for better options
     private int currentRound = 1;
     private bool isPlayerTurn = true;
@@ -707,6 +708,9 @@ public class BattleManager : MonoBehaviour
     /// </summary>
     private void ReturnToExploreMap()
     {
+        // Save progress before returning to preserve current game state
+        SaveSystem.SaveProgress();
+        
         if (SceneController.Instance != null)
         {
             SceneController.Instance.GoToExploreMap();

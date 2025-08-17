@@ -321,7 +321,6 @@ public class ExploreMapUI : MonoBehaviour
     // Tile Selection Events
     private void OnTileSelected(Vector3Int gridPosition, TileBase tileData)
     {
-        Debug.Log($"[ExploreMapUI] Tile selected at {gridPosition}");
         selectedTilePosition = gridPosition;
         selectedTileData = tileData;
         UpdateTileInfoPanel();
@@ -330,13 +329,12 @@ public class ExploreMapUI : MonoBehaviour
     
     private void OnTileHovered(Vector3Int gridPosition, TileBase tileData)
     {
-        Debug.Log($"[ExploreMapUI] Tile hovered at {gridPosition}");
+        // Reduced logging to prevent console spam
         ShowStatusMessage($"Hovering over tile at {gridPosition}");
     }
     
     private void OnTileUnhovered()
     {
-        Debug.Log("[ExploreMapUI] Tile unhovered");
         ShowStatusMessage("Exploring");
     }
     
@@ -601,5 +599,63 @@ public class ExploreMapUI : MonoBehaviour
         
         Debug.Log("[ExploreMapUI] Delayed tile info button fix...");
         EnsureTileInfoButtonsWork();
+    }
+
+    private void OnEnable()
+    {
+        // Refresh health display when returning to scene
+        StartCoroutine(RefreshHealthDisplayDelayed());
+        
+        // Ensure tile info panel is properly hidden and buttons work
+        StartCoroutine(EnsureTileInfoPanelWorksDelayed());
+    }
+    
+    private System.Collections.IEnumerator RefreshHealthDisplayDelayed()
+    {
+        // Wait a few frames to ensure everything is initialized
+        yield return new WaitForSeconds(0.1f);
+        
+        // Refresh health manager display
+        if (PlayerHealthManager.Instance != null)
+        {
+            PlayerHealthManager.Instance.RefreshHealthDisplay();
+        }
+        
+        // Refresh energy manager display
+        if (EnergyManager.Instance != null)
+        {
+            EnergyManager.Instance.RefreshEnergyDisplay();
+        }
+        
+        // Force refresh health display
+        UpdatePlayerHealthDisplay();
+        
+        // Also update the overall UI
+        UpdateUI();
+    }
+    
+    private System.Collections.IEnumerator EnsureTileInfoPanelWorksDelayed()
+    {
+        // Wait a few frames to ensure everything is initialized
+        yield return new WaitForSeconds(0.2f);
+        
+        // Find and ensure the MapTileInfoUI buttons work
+        var mapTileInfoUI = FindFirstObjectByType<MapTileInfoUI>();
+        if (mapTileInfoUI != null)
+        {
+            mapTileInfoUI.ForceEnsureButtonsWork();
+        }
+        
+        Debug.Log("[ExploreMapUI] Tile info panel setup complete");
+    }
+    
+    /// <summary>
+    /// Manually ensure tile info panel buttons work - useful for testing
+    /// </summary>
+    [ContextMenu("Ensure Tile Info Panel Works")]
+    public void EnsureTileInfoPanelWorks()
+    {
+        Debug.Log("[ExploreMapUI] Manually ensuring tile info panel works...");
+        StartCoroutine(EnsureTileInfoPanelWorksDelayed());
     }
 } 

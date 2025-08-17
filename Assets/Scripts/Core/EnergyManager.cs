@@ -31,12 +31,26 @@ public class EnergyManager : MonoBehaviour
 
     private void Start()
     {
-        // Initialize with chapter-based energy if GameManager exists
-        if (GameManager.Instance != null)
+        Debug.Log($"[EnergyManager] Start() called. Current energy: {currentEnergy}, Max energy: {maxEnergy}");
+        
+        // Only initialize if there's no saved energy data
+        if (PlayerPrefs.HasKey("Symbiopic_Save_PlayerEnergy"))
         {
-            int chapterEnergy = GameBalanceUtility.GetStartingEnergy(GameManager.Instance.currentChapter);
-            SetMaxEnergy(chapterEnergy);
-            ResetEnergy();
+            // Load saved energy instead of initializing
+            int savedEnergy = PlayerPrefs.GetInt("Symbiopic_Save_PlayerEnergy", maxEnergy);
+            SetEnergy(savedEnergy);
+            Debug.Log($"[EnergyManager] Loaded saved energy: {savedEnergy}");
+        }
+        else
+        {
+            // Initialize with chapter-based energy if GameManager exists
+            if (GameManager.Instance != null)
+            {
+                int chapterEnergy = GameBalanceUtility.GetStartingEnergy(GameManager.Instance.currentChapter);
+                SetMaxEnergy(chapterEnergy);
+                ResetEnergy();
+                Debug.Log($"[EnergyManager] Initialized with chapter energy: {chapterEnergy}");
+            }
         }
     }
     
@@ -63,6 +77,12 @@ public class EnergyManager : MonoBehaviour
     public int EnergyCarryover => energyCarryover;
     public int MaxCarryover => maxCarryover;
     
+    public void SetEnergy(int amount)
+    {
+        Debug.Log($"[EnergyManager] SetEnergy called with {amount}. Current: {currentEnergy}, Max: {maxEnergy}");
+        CurrentEnergy = Mathf.Clamp(amount, 0, maxEnergy);
+    }
+    
     public void AddEnergy(int amount)
     {
         CurrentEnergy = Mathf.Min(CurrentEnergy + amount, maxEnergy);
@@ -80,6 +100,7 @@ public class EnergyManager : MonoBehaviour
     
     public void ResetEnergy()
     {
+        Debug.Log($"[EnergyManager] ResetEnergy called. Setting energy from {currentEnergy} to {maxEnergy}");
         CurrentEnergy = maxEnergy;
         energyCarryover = 0; // Reset carryover when energy is reset
     }
@@ -120,6 +141,17 @@ public class EnergyManager : MonoBehaviour
     public void ClearEnergyCarryover()
     {
         energyCarryover = 0;
+    }
+    
+    /// <summary>
+    /// Refresh energy display and notify UI components
+    /// Useful when returning to a scene to ensure UI is up to date
+    /// </summary>
+    public void RefreshEnergyDisplay()
+    {
+        // Notify all listeners of current energy state
+        OnEnergyChanged?.Invoke(currentEnergy);
+        Debug.Log($"[EnergyManager] Energy display refreshed: {currentEnergy}/{maxEnergy}");
     }
     
     public float GetEnergyPercentage()

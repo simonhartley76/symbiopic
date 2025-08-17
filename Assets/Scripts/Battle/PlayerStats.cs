@@ -7,7 +7,7 @@ public class PlayerStats : MonoBehaviour
     
     private PlayerHealthManager healthManager;
     
-    public int MaxHP => maxHP;
+    public int MaxHP => healthManager != null ? healthManager.MaxHealth : maxHP;
     public int CurrentHP => healthManager != null ? healthManager.CurrentHealth : maxHP;
     
     private void Awake()
@@ -24,10 +24,15 @@ public class PlayerStats : MonoBehaviour
             healthManager = PlayerHealthManager.Instance;
         }
         
-        // Set max health if different
-        if (healthManager.MaxHealth != maxHP)
+        // Only set max health if the PlayerHealthManager doesn't have a valid max health
+        if (healthManager.MaxHealth <= 0)
         {
             healthManager.SetMaxHealth(maxHP);
+        }
+        else
+        {
+            // Use the existing max health from PlayerHealthManager
+            maxHP = healthManager.MaxHealth;
         }
     }
     
@@ -82,11 +87,8 @@ public class PlayerStats : MonoBehaviour
     {
         Debug.Log($"[PlayerStats] Health updated: {currentHealth}/{maxHealth}");
         
-        // Update maxHP if it changed
-        if (maxHP != maxHealth)
-        {
-            maxHP = maxHealth;
-        }
+        // Update maxHP to match the PlayerHealthManager
+        maxHP = maxHealth;
     }
     
     /// <summary>

@@ -24,7 +24,9 @@ public class SaveSystem {
         // Save player energy
         if (EnergyManager.Instance != null)
         {
-            PlayerPrefs.SetInt(SAVE_KEY_PREFIX + PLAYER_ENERGY_KEY, EnergyManager.Instance.CurrentEnergy);
+            int energy = EnergyManager.Instance.CurrentEnergy;
+            PlayerPrefs.SetInt(SAVE_KEY_PREFIX + PLAYER_ENERGY_KEY, energy);
+            Debug.Log($"[SaveSystem] Saved energy: {energy}");
         }
         
         // Save player health
@@ -67,9 +69,10 @@ public class SaveSystem {
         // Load player energy
         if (EnergyManager.Instance != null)
         {
-            int energy = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + PLAYER_ENERGY_KEY, 100);
-            EnergyManager.Instance.ResetEnergy(); // This will set the energy to max
-            EnergyManager.Instance.UseEnergy(EnergyManager.Instance.MaxEnergy - energy); // Adjust to saved value
+            int energy = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + PLAYER_ENERGY_KEY, EnergyManager.Instance.MaxEnergy);
+            Debug.Log($"[SaveSystem] Loading energy: {energy} (default: {EnergyManager.Instance.MaxEnergy})");
+            // Set the energy directly to the saved value instead of resetting to max first
+            EnergyManager.Instance.SetEnergy(energy);
         }
         
         // Load player health
