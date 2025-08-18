@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using System.Collections;
 using System.Collections.Generic;
 using Cards;
 #if UNITY_EDITOR
@@ -61,14 +62,62 @@ public class BattleManager : MonoBehaviour
     private int pendingPlayerDamage = 0;
     private int pendingPlayerHealing = 0;
     private int pendingEnemyDamage = 0;
+    
+    // NEW: Round-based card limiting system
+    [Header("Round Settings")]
+    [SerializeField] private int maxCardsPerRound = 2; // Can only play 2 cards per round
+    private int cardsPlayedThisRound = 0;
+    private List<CardSO> exhaustedCards = new List<CardSO>(); // Cards used this round
 
     void Start()
     {
-        SetupUI();
-        InitializeDeck();
-
-        // Initialize enemy and apply pending reward context
-        InitializeEnemyAndContext();
+        // Deduct tile energy cost from player health at the start of battle
+        DeductTileEnergyCost();
+        
+        // Initialize battle state
+        if (player != null && enemy != null)
+        {
+            // Set up the battle hand from the pre-selected hand (chosen in homebase)
+            if (BattleContext.HasSelectedHand())
+            {
+                var selectedHand = BattleContext.GetSelectedHand();
+                // Clear the deck and add the selected hand cards
+                deck.Clear();
+                deck.AddRange(selectedHand);
+                Debug.Log($"[BattleManager] Initialized battle with {deck.Count} cards from pre-selected hand");
+                
+                // Create the hand UI directly from the selected cards (no drawing needed)
+                CreateHandFromSelectedCards(selectedHand);
+            }
+            else
+            {
+                Debug.LogWarning("[BattleManager] No pre-selected hand found in BattleContext!");
+                // Fallback: try to get hand from PlayerDeckManager
+                if (PlayerDeckManager.Instance != null)
+                {
+                    var currentHand = PlayerDeckManager.Instance.GetCurrentHand();
+                    deck.Clear();
+                    deck.AddRange(currentHand);
+                    Debug.Log($"[BattleManager] Fallback: using {deck.Count} cards from PlayerDeckManager");
+                    CreateHandFromSelectedCards(currentHand);
+                }
+                else
+                {
+                    Debug.LogError("[BattleManager] No hand available for battle!");
+                }
+            }
+            
+            // Start player's turn
+            StartPlayerTurn();
+            
+            // Update UI
+            UpdateTopBar();
+            UpdateEnemyArea();
+        }
+        else
+        {
+            Debug.LogError("[BattleManager] Player or Enemy not assigned!");
+        }
         
         // Check if hand layout is connected
         if (handLayout == null)
@@ -82,7 +131,78 @@ public class BattleManager : MonoBehaviour
             celebrationUI.OnCelebrationComplete += OnCelebrationComplete;
         }
         
-        StartPlayerTurn();
+        // Initialize enemy and apply pending reward context
+        InitializeEnemyAndContext();
+        
+        // NEW: Setup UI components and button listeners
+        Debug.Log("[BattleManager] Calling SetupUI to configure button listeners");
+        SetupUI();
+    }
+    
+    /// <summary>
+    /// Create the hand UI directly from the pre-selected cards (no drawing needed)
+    /// </summary>
+    private void CreateHandFromSelectedCards(List<CardSO> selectedCards)
+    {
+        if (selectedCards == null || selectedCards.Count == 0)
+        {
+            Debug.LogWarning("[BattleManager] No selected cards to create hand from");
+            return;
+        }
+        
+        // Clear any existing hand
+        ClearHand();
+        
+        // Create UI for each selected card
+        foreach (var card in selectedCards)
+        {
+            if (card != null)
+            {
+                CreateCardInHand(card);
+            }
+        }
+        
+        // Force hand layout to refresh
+        if (handLayout != null)
+        {
+            handLayout.RefreshLayout();
+        }
+        
+        Debug.Log($"[BattleManager] Created hand UI with {selectedCards.Count} cards");
+    }
+    
+    /// <summary>
+    /// Deduct the tile energy cost from player health at the start of battle
+    /// </summary>
+    private void DeductTileEnergyCost()
+    {
+        int tileCost = BattleContext.GetTileEnergyCost();
+        if (tileCost > 0 && player != null)
+        {
+            Debug.Log($"[BattleManager] Deducting tile energy cost {tileCost} from player health");
+            player.TakeDamage(tileCost);
+            
+            // Show a message about the energy cost
+            if (playerHPText != null)
+            {
+                StartCoroutine(ShowEnergyCostMessage(tileCost));
+            }
+        }
+    }
+    
+    /// <summary>
+    /// Show a temporary message about the energy cost deduction
+    /// </summary>
+    private IEnumerator ShowEnergyCostMessage(int cost)
+    {
+        string originalText = playerHPText.text;
+        playerHPText.text = $"HP: {player.CurrentHP}/{player.MaxHP} (-{cost} from movement)";
+        playerHPText.color = Color.red;
+        
+        yield return new WaitForSeconds(2f);
+        
+        playerHPText.text = originalText;
+        playerHPText.color = Color.white;
     }
 
     private void InitializeEnemyAndContext()
@@ -116,15 +236,33 @@ public class BattleManager : MonoBehaviour
 
     void SetupUI()
     {
+        Debug.Log("[BattleManager] SetupUI called - setting up button listeners");
+        
         // Set up button listeners
         if (endTurnButton != null)
+        {
             endTurnButton.onClick.AddListener(EndPlayerTurn);
+            Debug.Log("[BattleManager] End Turn button listener added");
+        }
+        else
+        {
+            Debug.LogWarning("[BattleManager] End Turn button is null!");
+        }
+        
         if (drawButton != null)
+        {
             drawButton.onClick.AddListener(DrawCard);
+            Debug.Log("[BattleManager] Draw button listener added");
+        }
+        
         if (infoButton != null)
+        {
             infoButton.onClick.AddListener(ShowBattleInfo);
+            Debug.Log("[BattleManager] Info button listener added");
+        }
             
         UpdateTopBar();
+        Debug.Log("[BattleManager] SetupUI completed");
     }
 
     private void InitializeDeck()
@@ -204,6 +342,25 @@ public class BattleManager : MonoBehaviour
         {
             currentEnergy = maxEnergy;
         }
+        
+        // NEW: Reset round-based card system
+        exhaustedCards.Clear();
+        cardsPlayedThisRound = 0;
+        Debug.Log($"[BattleManager] New round started. Cards available: {deck?.Count ?? 0 - exhaustedCards.Count}");
+        
+        // Refresh card visuals to show they're available again (only if deck exists)
+        if (deck != null && deck.Count > 0)
+        {
+            RefreshCardVisuals();
+        }
+        else
+        {
+            Debug.LogWarning("[BattleManager] Cannot refresh card visuals - deck is null or empty");
+        }
+        
+        // NEW: Initialize End Turn button state
+        UpdateEndTurnButtonState();
+        
         DrawHand();
         enemy.ShowIntent();
         UpdateTopBar();
@@ -426,6 +583,20 @@ public class BattleManager : MonoBehaviour
         // Check if celebration is active
         if (celebrationUI != null && celebrationUI.IsCelebrating) return false;
         
+        // NEW: Check if we've reached the card limit for this round
+        if (cardsPlayedThisRound >= maxCardsPerRound)
+        {
+            Debug.Log($"Cannot play more cards this round! Limit reached: {maxCardsPerRound}");
+            return false;
+        }
+        
+        // Check if the specific card instance has already been played this round
+        if (exhaustedCards.Contains(card))
+        {
+            Debug.Log($"Card '{card.cardName}' has already been played this round. Cannot play again.");
+            return false;
+        }
+
         if (currentEnergy >= card.energyCost)
         {
             currentEnergy -= card.energyCost;
@@ -438,7 +609,21 @@ public class BattleManager : MonoBehaviour
             // Add to discard pile
             discardPile.Add(card);
             
-            Debug.Log($"Played {card.cardName}. Energy remaining: {currentEnergy}");
+            // NEW: Mark the specific card instance as exhausted for this round
+            exhaustedCards.Add(card);
+            cardsPlayedThisRound++;
+
+            Debug.Log($"Played {card.cardName}. Energy remaining: {currentEnergy}. Cards played this round: {cardsPlayedThisRound}/{maxCardsPerRound}");
+            
+            // Update card visuals to show exhaustion (only if card exists)
+            if (card != null)
+            {
+                UpdateCardVisualState(card, false);
+            }
+            
+            // NEW: Update End Turn button state
+            UpdateEndTurnButtonState();
+            
             return true;
         }
         else
@@ -446,6 +631,117 @@ public class BattleManager : MonoBehaviour
             Debug.Log($"Not enough energy! Need {card.energyCost}, have {currentEnergy}");
             return false;
         }
+    }
+    
+    /// <summary>
+    /// NEW: Update End Turn button state based on cards played
+    /// </summary>
+    private void UpdateEndTurnButtonState()
+    {
+        Debug.Log($"[BattleManager] UpdateEndTurnButtonState called - cardsPlayed: {cardsPlayedThisRound}, maxCards: {maxCardsPerRound}, currentEnergy: {currentEnergy}");
+        
+        if (endTurnButton == null)
+        {
+            Debug.LogWarning("[BattleManager] End Turn button is null, cannot update state");
+            return;
+        }
+        
+        // Enable End Turn button if cards have been played or if player wants to pass
+        bool canEndTurn = cardsPlayedThisRound > 0 || currentEnergy == 0;
+        endTurnButton.interactable = canEndTurn;
+        
+        Debug.Log($"[BattleManager] End Turn button interactable set to: {canEndTurn}");
+        
+        // Update button text to show what will happen
+        var buttonText = endTurnButton.GetComponentInChildren<TextMeshProUGUI>();
+        if (buttonText != null)
+        {
+            if (cardsPlayedThisRound > 0)
+            {
+                buttonText.text = $"End Turn ({cardsPlayedThisRound} cards played)";
+            }
+            else
+            {
+                buttonText.text = "Pass Turn";
+            }
+            Debug.Log($"[BattleManager] Button text updated to: {buttonText.text}");
+        }
+        else
+        {
+            Debug.LogWarning("[BattleManager] Could not find TextMeshProUGUI component in End Turn button");
+        }
+        
+        Debug.Log($"[BattleManager] End Turn button state updated: interactable={canEndTurn}, cardsPlayed={cardsPlayedThisRound}");
+    }
+    
+    /// <summary>
+    /// NEW: Refresh card visuals to show availability
+    /// </summary>
+    private void RefreshCardVisuals()
+    {
+        if (deck == null || deck.Count == 0)
+        {
+            Debug.LogWarning("[BattleManager] RefreshCardVisuals called with null or empty deck");
+            return;
+        }
+        
+        foreach (var card in deck)
+        {
+            if (card != null)
+            {
+                UpdateCardVisualState(card, true);
+            }
+            else
+            {
+                Debug.LogWarning("[BattleManager] Found null card in deck during RefreshCardVisuals");
+            }
+        }
+        
+        Debug.Log($"[BattleManager] Refreshed visuals for {deck.Count} cards");
+    }
+    
+    /// <summary>
+    /// NEW: Update card visual state (available/exhausted)
+    /// </summary>
+    private void UpdateCardVisualState(CardSO card, bool isAvailable)
+    {
+        if (card == null)
+        {
+            Debug.LogWarning("[BattleManager] UpdateCardVisualState called with null card");
+            return;
+        }
+        
+        CardUI cardUI = FindCardUI(card);
+        if (cardUI == null)
+        {
+            Debug.LogWarning($"[BattleManager] Could not find CardUI for card: {card.cardName}");
+            return;
+        }
+        
+        // Safely get the Button component
+        Button button = cardUI.GetComponent<Button>();
+        if (button != null)
+        {
+            button.interactable = isAvailable;
+        }
+        
+        // Safely get the Image component
+        Image image = cardUI.GetComponent<Image>();
+        if (image != null)
+        {
+            if (isAvailable)
+            {
+                // Reset any visual effects (color, alpha, etc.)
+                image.color = Color.white;
+            }
+            else
+            {
+                // Add visual effect to show exhaustion
+                image.color = new Color(0.5f, 0.5f, 0.5f, 0.7f); // Grayed out
+            }
+        }
+        
+        Debug.Log($"[BattleManager] Updated card {card.cardName} visual state: {(isAvailable ? "Available" : "Exhausted")}");
     }
 
     void MoveCardToPlayArea(CardSO card)
@@ -539,10 +835,22 @@ public class BattleManager : MonoBehaviour
 
     public void EndPlayerTurn()
     {
-        if (!isPlayerTurn) return;
+        Debug.Log("[BattleManager] EndPlayerTurn called!");
+        
+        if (!isPlayerTurn) 
+        {
+            Debug.Log("[BattleManager] EndPlayerTurn blocked - not player's turn");
+            return;
+        }
         
         // Check if celebration is active
-        if (celebrationUI != null && celebrationUI.IsCelebrating) return;
+        if (celebrationUI != null && celebrationUI.IsCelebrating) 
+        {
+            Debug.Log("[BattleManager] EndPlayerTurn blocked - celebration active");
+            return;
+        }
+        
+        Debug.Log($"[BattleManager] Processing end turn. Cards played: {cardsPlayedThisRound}/{maxCardsPerRound}");
         
         // Option A: Energy carryover system
         if (EnergyManager.Instance != null)
@@ -554,6 +862,10 @@ public class BattleManager : MonoBehaviour
         isPlayerTurn = false;
         Debug.Log("Player turn ended. Enemy turn starting...");
         
+        // Reset cards played this round
+        exhaustedCards.Clear();
+        cardsPlayedThisRound = 0;
+
         // Resolve pending HP changes from player's cards
         ResolvePendingHPChanges();
         
@@ -586,6 +898,12 @@ public class BattleManager : MonoBehaviour
             roundText.text = $"Round: {currentRound}";
         if (energyText != null)
             energyText.text = $"Energy: {currentEnergy}/{maxEnergy}";
+        
+        // NEW: Show card limit information
+        if (roundText != null)
+        {
+            roundText.text = $"Round: {currentRound} | Cards: {cardsPlayedThisRound}/{maxCardsPerRound}";
+        }
     }
 
     void UpdateEnemyArea()
@@ -672,11 +990,53 @@ public class BattleManager : MonoBehaviour
         }
         else if (reward.Type == BattleContext.RewardType.Fungus)
         {
-            // If there is a fungus inventory system available, grant there; for now just log
-            Debug.Log($"[BattleManager] Granted fungus reward '{reward.Name}' to player (stub).");
+            // Try to find the fungus mod by name and add it to the player's inventory
+            var fungusMod = TryResolveFungusByName(reward.Name);
+            if (fungusMod != null)
+            {
+                // Find or create FungusInventory
+                FungusInventory fungusInventory = FindFirstObjectByType<FungusInventory>();
+                if (fungusInventory == null)
+                {
+                    // Create a new FungusInventory if none exists
+                    GameObject inventoryObj = new GameObject("FungusInventory");
+                    fungusInventory = inventoryObj.AddComponent<FungusInventory>();
+                    DontDestroyOnLoad(inventoryObj);
+                    Debug.Log("[BattleManager] Created new FungusInventory for fungus rewards");
+                }
+                
+                fungusInventory.AddModToInventory(fungusMod);
+                Debug.Log($"[BattleManager] Granted fungus reward '{fungusMod.modName}' to player's inventory.");
+            }
+            else
+            {
+                Debug.LogWarning($"[BattleManager] Could not resolve fungus reward '{reward.Name}'");
+            }
         }
 
         BattleContext.Clear();
+    }
+    
+    /// <summary>
+    /// Try to resolve a fungus mod by name from available fungus assets
+    /// </summary>
+    private FungusModSO TryResolveFungusByName(string fungusName)
+    {
+        if (string.IsNullOrEmpty(fungusName)) return null;
+
+#if UNITY_EDITOR
+        // Try to load by known asset path patterns in the editor
+        string[] searchInFolders = { "Assets/ScriptableObjects/Fungus" };
+        string[] guids = AssetDatabase.FindAssets($"t:{nameof(FungusModSO)} {fungusName}", searchInFolders);
+        foreach (string guid in guids)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            var fungus = AssetDatabase.LoadAssetAtPath<FungusModSO>(path);
+            if (fungus != null && fungus.modName == fungusName) return fungus;
+        }
+#endif
+        Debug.LogWarning($"[BattleManager] Could not resolve FungusModSO by name '{fungusName}'.");
+        return null;
     }
     
     /// <summary>

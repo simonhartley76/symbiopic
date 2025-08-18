@@ -24,11 +24,15 @@ public static class BattleContext
     
     // NEW: Add hand persistence
     private static List<CardSO> selectedHand = new List<CardSO>();
+    
+    // NEW: Add tile energy cost that should be deducted from player health
+    private static int tileEnergyCost = 0;
 
     public static void Clear()
     {
         pendingReward = new PendingReward { Type = RewardType.None, Name = string.Empty };
         selectedHand.Clear();
+        tileEnergyCost = 0;
     }
 
     // NEW: Store the selected hand
@@ -52,6 +56,19 @@ public static class BattleContext
     public static bool HasSelectedHand()
     {
         return selectedHand.Count > 0;
+    }
+
+    // NEW: Set the tile energy cost that should be deducted from player health
+    public static void SetTileEnergyCost(int cost)
+    {
+        tileEnergyCost = cost;
+        Debug.Log($"[BattleContext] Tile energy cost set: {cost}");
+    }
+
+    // NEW: Get the tile energy cost
+    public static int GetTileEnergyCost()
+    {
+        return tileEnergyCost;
     }
 
     public static void SetCardReward(string cardName)

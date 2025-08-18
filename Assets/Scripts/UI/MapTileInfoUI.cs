@@ -388,6 +388,22 @@ public class MapTileInfoUI : MonoBehaviour
 
     public void OnGoToBattle()
     {
+        // Get the current energy cost from the cost text
+        int energyCost = 0;
+        if (costText != null && !string.IsNullOrEmpty(costText.text))
+        {
+            // Extract the number from "Energy Cost: X" format
+            string costString = costText.text.Replace("Energy Cost: ", "");
+            if (int.TryParse(costString, out int parsedCost))
+            {
+                energyCost = parsedCost;
+            }
+        }
+        
+        // Store the tile energy cost in BattleContext
+        BattleContext.SetTileEnergyCost(energyCost);
+        Debug.Log($"[MapTileInfoUI] Stored tile energy cost: {energyCost}");
+        
         // Persist selected reward to the battle context
         if (!string.IsNullOrEmpty(selectedRewardDescription))
         {
