@@ -93,6 +93,7 @@ public class HexTileSelector : MonoBehaviour, IPointerClickHandler
     
     public void SelectTile()
     {
+        
         // Deselect all other tiles first
         HexTileSelector[] allTiles = FindObjectsByType<HexTileSelector>(FindObjectsSortMode.None);
         foreach (var tile in allTiles)
@@ -105,7 +106,9 @@ public class HexTileSelector : MonoBehaviour, IPointerClickHandler
         
         isSelected = true;
         UpdateVisuals();
+        
         OnTileSelected?.Invoke(this);
+        
     }
     
     public void DeselectTile()

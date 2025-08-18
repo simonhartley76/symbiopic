@@ -731,7 +731,7 @@ Canvas:
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
-  m_SortingOrder: 10
+  m_SortingOrder: 1000
   m_TargetDisplay: 0
 --- !u!114 &357000724
 MonoBehaviour:
@@ -12899,6 +12899,7 @@ GameObject:
   - component: {fileID: 1231189989}
   - component: {fileID: 1231189988}
   - component: {fileID: 1231189990}
+  - component: {fileID: 1231189991}
   m_Layer: 5
   m_Name: TileInfoPanel
   m_TagString: Untagged
@@ -13028,6 +13029,18 @@ MonoBehaviour:
   goToBattleButton: {fileID: 2047636753}
   closeButton: {fileID: 222442083}
   battleSceneName: 09_CardBattle
+--- !u!225 &1231189991
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1231189984}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1238014211
 GameObject:
   m_ObjectHideFlags: 0
@@ -13038,6 +13051,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1238014214}
   - component: {fileID: 1238014215}
+  - component: {fileID: 1238014216}
   m_Layer: 0
   m_Name: EventSystem
   m_TagString: Untagged
@@ -13075,6 +13089,26 @@ MonoBehaviour:
   m_FirstSelected: {fileID: 0}
   m_sendNavigationEvents: 1
   m_DragThreshold: 10
+--- !u!114 &1238014216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1238014211}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f231c4fb786f3946a6b90b886c48677, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_SendPointerHoverToParent: 1
+  m_HorizontalAxis: Horizontal
+  m_VerticalAxis: Vertical
+  m_SubmitButton: Submit
+  m_CancelButton: Cancel
+  m_InputActionsPerSecond: 10
+  m_RepeatDelay: 0.5
+  m_ForceModuleActive: 0
 --- !u!1 &1374447357
 GameObject:
   m_ObjectHideFlags: 0
@@ -13916,7 +13950,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_IgnoreReversedGraphics: 1
-  m_BlockingObjects: 0
+  m_BlockingObjects: 1
   m_BlockingMask:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -13964,7 +13998,7 @@ Canvas:
   m_AdditionalShaderChannelsFlag: 0
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
-  m_SortingOrder: 1
+  m_SortingOrder: 0
   m_TargetDisplay: 0
 --- !u!1 &2047636749
 GameObject:
@@ -14098,7 +14132,7 @@ MonoBehaviour:
           m_FloatArgument: 0
           m_StringArgument: 
           m_BoolArgument: 0
-        m_CallState: 0
+        m_CallState: 2
 --- !u!1 &2058514510
 GameObject:
   m_ObjectHideFlags: 0

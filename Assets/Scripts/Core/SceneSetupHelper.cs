@@ -133,8 +133,6 @@ public class SceneSetupHelper : MonoBehaviour
             {
                 DontDestroyOnLoad(managerObj);
             }
-            
-            Debug.Log($"[SceneSetupHelper] Created {managerName}: {managerObj.name}");
         }
         else
         {

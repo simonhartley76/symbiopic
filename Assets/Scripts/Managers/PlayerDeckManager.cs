@@ -37,22 +37,17 @@ public class PlayerDeckManager : MonoBehaviour
     {
         try
         {
-            Debug.Log("[PlayerDeckManager] Awake called.");
-            
             if (instance == null)
             {
                 instance = this;
                 DontDestroyOnLoad(gameObject);
-                Debug.Log("[PlayerDeckManager] Initialized as singleton.");
                 
                 // Initialize with empty collections
                 currentDeck = new List<CardSO>();
                 currentHand = new List<CardSO>();
-                Debug.Log("[PlayerDeckManager] Collections initialized.");
             }
             else
             {
-                Debug.Log("[PlayerDeckManager] Instance already exists, destroying duplicate.");
                 Destroy(gameObject);
             }
         }
@@ -73,11 +68,6 @@ public class PlayerDeckManager : MonoBehaviour
         if (!allAvailableCards.Contains(card))
         {
             allAvailableCards.Add(card);
-            Debug.Log($"[PlayerDeckManager] Added card to available cards: {card.cardName}");
-        }
-        else
-        {
-            Debug.Log($"[PlayerDeckManager] Card {card.cardName} already in available cards.");
         }
     }
 
@@ -89,7 +79,6 @@ public class PlayerDeckManager : MonoBehaviour
             return;
         }
 
-        Debug.Log($"[PlayerDeckManager] Adding {cards.Count} cards to available cards.");
         foreach (var card in cards)
         {
             AddAvailableCard(card);
@@ -100,8 +89,6 @@ public class PlayerDeckManager : MonoBehaviour
     {
         try
         {
-            Debug.Log("[PlayerDeckManager] Initializing deck...");
-            
             if (allAvailableCards == null || allAvailableCards.Count == 0)
             {
                 Debug.LogWarning("[PlayerDeckManager] No cards available to initialize deck!");
@@ -113,7 +100,6 @@ public class PlayerDeckManager : MonoBehaviour
             // Clear existing deck and hand
             currentDeck.Clear();
             currentHand.Clear();
-            Debug.Log("[PlayerDeckManager] Cleared existing deck and hand.");
 
             // Create a balanced deck with more attack cards
             var balancedCards = CreateBalancedDeck();
@@ -124,15 +110,12 @@ public class PlayerDeckManager : MonoBehaviour
                 if (balancedCards[i] != null)
                 {
                     currentDeck.Add(balancedCards[i]);
-                    Debug.Log($"[PlayerDeckManager] Added balanced card to deck: {balancedCards[i].cardName}");
                 }
             }
-            Debug.Log($"[PlayerDeckManager] Added {cardsToAdd} balanced cards to deck.");
 
             // Draw initial hand
             DrawInitialHand();
             isInitialized = true;
-            Debug.Log("[PlayerDeckManager] Deck initialization completed successfully.");
         }
         catch (System.Exception e)
         {
@@ -170,8 +153,6 @@ public class PlayerDeckManager : MonoBehaviour
                 utilityCards.Add(card);
             }
         }
-        
-        Debug.Log($"[PlayerDeckManager] Categorized cards - Attack: {attackCards.Count}, Defensive: {defensiveCards.Count}, Utility: {utilityCards.Count}");
         
         // Ensure we have a good mix: 60% attack, 25% defensive, 15% utility
         int targetAttackCards = Mathf.RoundToInt(deckSize * 0.6f);
@@ -212,7 +193,6 @@ public class PlayerDeckManager : MonoBehaviour
             balancedCards[randomIndex] = temp;
         }
         
-        Debug.Log($"[PlayerDeckManager] Created balanced deck with {balancedCards.Count} cards");
         return balancedCards;
     }
 
@@ -220,8 +200,6 @@ public class PlayerDeckManager : MonoBehaviour
     {
         try
         {
-            Debug.Log("[PlayerDeckManager] Initializing deck with specific cards...");
-            
             if (specificCards == null || specificCards.Count == 0)
             {
                 Debug.LogWarning("[PlayerDeckManager] No specific cards provided to initialize deck!");
@@ -233,16 +211,13 @@ public class PlayerDeckManager : MonoBehaviour
             // Clear existing deck and hand
             currentDeck.Clear();
             currentHand.Clear();
-            Debug.Log("[PlayerDeckManager] Cleared existing deck and hand.");
 
             // Add specific cards to deck
             currentDeck.AddRange(specificCards);
-            Debug.Log($"[PlayerDeckManager] Added {specificCards.Count} specific cards to deck.");
 
             // Draw initial hand
             DrawInitialHand();
             isInitialized = true;
-            Debug.Log("[PlayerDeckManager] Deck initialization with specific cards completed successfully.");
         }
         catch (System.Exception e)
         {
@@ -256,8 +231,6 @@ public class PlayerDeckManager : MonoBehaviour
     {
         try
         {
-            Debug.Log("[PlayerDeckManager] Drawing initial hand...");
-            
             if (currentDeck == null || currentDeck.Count == 0)
             {
                 Debug.LogWarning("[PlayerDeckManager] No cards in deck to draw from!");
@@ -268,8 +241,6 @@ public class PlayerDeckManager : MonoBehaviour
             var balancedHand = DrawBalancedHand();
             currentHand.Clear();
             currentHand.AddRange(balancedHand);
-            
-            Debug.Log($"[PlayerDeckManager] Balanced initial hand drawn. Hand size: {currentHand.Count}, Deck remaining: {currentDeck.Count}");
         }
         catch (System.Exception e)
         {
@@ -355,10 +326,6 @@ public class PlayerDeckManager : MonoBehaviour
             currentDeck.RemoveAt(0);
         }
         
-        Debug.Log($"[PlayerDeckManager] Created balanced hand - Attack: {balancedHand.Count(c => c.cardType == CardType.Fight && c.basePower > 0)}, " +
-                  $"Defensive: {balancedHand.Count(c => c.cardType == CardType.Fight && c.baseHealing > 0)}, " +
-                  $"Utility: {balancedHand.Count(c => !(c.cardType == CardType.Fight && (c.basePower > 0 || c.baseHealing > 0)))}");
-        
         return balancedHand;
     }
 
@@ -372,7 +339,6 @@ public class PlayerDeckManager : MonoBehaviour
         }
 
         int cardsToDraw = Mathf.Min(cardsPerTurn, currentDeck.Count);
-        Debug.Log($"[PlayerDeckManager] Drawing {cardsToDraw} cards for turn (progressive system).");
         
         for (int i = 0; i < cardsToDraw; i++)
         {
@@ -381,7 +347,6 @@ public class PlayerDeckManager : MonoBehaviour
                 CardSO card = currentDeck[0];
                 currentHand.Add(card);
                 currentDeck.RemoveAt(0);
-                Debug.Log($"[PlayerDeckManager] Drew card for turn: {card.cardName}");
             }
         }
     }
@@ -405,7 +370,6 @@ public class PlayerDeckManager : MonoBehaviour
                 Debug.LogWarning("[PlayerDeckManager] Deck not ready! Initialized: " + isInitialized + ", Deck size: " + currentDeck.Count + ", Hand size: " + currentHand.Count);
                 return new List<CardSO>();
             }
-            Debug.Log($"[PlayerDeckManager] Getting current hand. Size: {currentHand.Count}");
             return new List<CardSO>(currentHand);
         }
         catch (System.Exception e)
@@ -430,7 +394,6 @@ public class PlayerDeckManager : MonoBehaviour
         }
 
         currentHand = new List<CardSO>(newHand);
-        Debug.Log($"[PlayerDeckManager] Hand set to {currentHand.Count} cards.");
     }
 
     public bool AddRandomCardToHand()
@@ -443,13 +406,11 @@ public class PlayerDeckManager : MonoBehaviour
 
         if (currentDeck.Count == 0)
         {
-            Debug.Log("[PlayerDeckManager] Cannot draw card - deck is empty!");
             return false;
         }
 
         if (currentHand.Count >= handSize)
         {
-            Debug.Log($"[PlayerDeckManager] Cannot draw card - hand is full! Current: {currentHand.Count}, Max: {handSize}");
             return false;
         }
 
@@ -460,7 +421,6 @@ public class PlayerDeckManager : MonoBehaviour
         // Add to hand and remove from deck
         currentHand.Add(card);
         currentDeck.RemoveAt(randomIndex);
-        Debug.Log($"[PlayerDeckManager] Added {card.cardName} to hand. New hand size: {currentHand.Count}");
         
         return true;
     }
@@ -486,7 +446,7 @@ public class PlayerDeckManager : MonoBehaviour
 
         if (currentHand.Count >= handSize)
         {
-            Debug.Log($"[PlayerDeckManager] Cannot move card - hand is full! Current: {currentHand.Count}, Max: {handSize}");
+            Debug.LogWarning($"[PlayerDeckManager] Cannot move card - hand is full! Current: {currentHand.Count}, Max: {handSize}");
             return false;
         }
 
@@ -501,7 +461,6 @@ public class PlayerDeckManager : MonoBehaviour
         // Remove from deck and add to hand
         currentDeck.RemoveAt(cardIndex);
         currentHand.Add(card);
-        Debug.Log($"[PlayerDeckManager] Moved {card.cardName} from deck to hand. Deck: {currentDeck.Count}, Hand: {currentHand.Count}");
         
         return true;
     }
@@ -528,7 +487,6 @@ public class PlayerDeckManager : MonoBehaviour
         if (currentHand.Remove(card))
         {
             currentDeck.Add(card);
-            Debug.Log($"[PlayerDeckManager] Moved {card.cardName} from hand to deck. Deck: {currentDeck.Count}, Hand: {currentHand.Count}");
             return true;
         }
         else
@@ -567,7 +525,6 @@ public class PlayerDeckManager : MonoBehaviour
         if (currentHand.Remove(card))
         {
             currentDeck.Insert(insertIndex, card);
-            Debug.Log($"[PlayerDeckManager] Moved {card.cardName} from hand to deck at position {insertIndex}. Deck: {currentDeck.Count}, Hand: {currentHand.Count}");
             return true;
         }
         else
@@ -591,11 +548,7 @@ public class PlayerDeckManager : MonoBehaviour
             return;
         }
 
-        if (currentDeck.Remove(card))
-        {
-            Debug.Log($"[PlayerDeckManager] Removed {card.cardName} from deck.");
-        }
-        else
+        if (!currentDeck.Remove(card))
         {
             Debug.LogWarning($"[PlayerDeckManager] Card {card.cardName} not found in deck!");
         }
@@ -616,7 +569,6 @@ public class PlayerDeckManager : MonoBehaviour
             currentDeck[i] = currentDeck[randomIndex];
             currentDeck[randomIndex] = temp;
         }
-        Debug.Log("[PlayerDeckManager] Deck shuffled.");
     }
 
     /// <summary>
@@ -647,7 +599,7 @@ public class PlayerDeckManager : MonoBehaviour
 
         if (currentHand.Count >= handSize)
         {
-            Debug.Log($"[PlayerDeckManager] Cannot move card - hand is full! Current: {currentHand.Count}, Max: {handSize}");
+            Debug.LogWarning($"[PlayerDeckManager] Cannot move card - hand is full! Current: {currentHand.Count}, Max: {handSize}");
             return false;
         }
 
@@ -662,7 +614,6 @@ public class PlayerDeckManager : MonoBehaviour
         // Remove from deck and add to hand at specific position
         currentDeck.RemoveAt(cardIndex);
         currentHand.Insert(insertIndex, card);
-        Debug.Log($"[PlayerDeckManager] Moved {card.cardName} from deck to hand at position {insertIndex}. Deck: {currentDeck.Count}, Hand: {currentHand.Count}");
         
         return true;
     }
@@ -677,20 +628,17 @@ public class PlayerDeckManager : MonoBehaviour
     public void SetDeckSize(int newSize)
     {
         deckSize = Mathf.Max(10, newSize); // Minimum 10 cards
-        Debug.Log($"[PlayerDeckManager] Deck size set to {deckSize}");
     }
 
     // Option A: Set hand size for progression
     public void SetHandSize(int newSize)
     {
         handSize = Mathf.Max(3, Mathf.Min(6, newSize)); // Between 3 and 6
-        Debug.Log($"[PlayerDeckManager] Hand size set to {handSize}");
     }
     
     public void MarkStartingHandConfirmed()
     {
         hasConfirmedStartingHand = true;
-        Debug.Log("[PlayerDeckManager] Starting hand marked as confirmed.");
     }
     
     public void ResetToNewGame()
@@ -702,8 +650,6 @@ public class PlayerDeckManager : MonoBehaviour
         
         // Reinitialize with random starting cards
         InitializeStartingDeck();
-        
-        Debug.Log("[PlayerDeckManager] Reset to new game completed.");
     }
     
     private void InitializeStartingDeck()
@@ -738,7 +684,5 @@ public class PlayerDeckManager : MonoBehaviour
                 CardImageManager.Instance.AssignCardImage(card);
             }
         }
-        
-        Debug.Log($"[PlayerDeckManager] Created starting deck with {currentDeck.Count} cards.");
     }
 } 

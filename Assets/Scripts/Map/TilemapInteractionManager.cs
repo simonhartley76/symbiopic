@@ -633,7 +633,9 @@ public class TilemapInteractionManager : MonoBehaviour, IPointerClickHandler
         Debug.Log($"[TilemapInteractionManager] Selected tile: {tileInfo}");
         
         // Trigger selection event
+        Debug.Log($"[TilemapInteractionManager] Firing OnTileSelected event. Subscriber count: {(OnTileSelected?.GetInvocationList()?.Length ?? 0)}");
         OnTileSelected?.Invoke(gridPosition, tile);
+        Debug.Log($"[TilemapInteractionManager] OnTileSelected event fired");
     }
     
     public void DeselectTile()

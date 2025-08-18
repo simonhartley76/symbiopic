@@ -12,6 +12,8 @@ public class MapSelectionUIController : MonoBehaviour
     [SerializeField] private TilemapInteractionManager tilemapInteractionManager;
     [SerializeField] private MapTileInfoUI tileInfoUI;
 
+    private bool hasSubscribed = false;
+
     private void Awake()
     {
         if (tileInfoUI == null)
@@ -19,30 +21,47 @@ public class MapSelectionUIController : MonoBehaviour
 
         if (tilemapInteractionManager == null)
             tilemapInteractionManager = FindFirstObjectByType<TilemapInteractionManager>();
+    }
 
-        if (tileInfoUI != null)
-        {
-            tileInfoUI.OnOpened += () => Debug.Log("[MapSelectionUIController] Tile info panel opened");
-            tileInfoUI.OnClosed += () => Debug.Log("[MapSelectionUIController] Tile info panel closed");
-        }
-        
-        // Ensure we don't have duplicate event subscriptions
-        Debug.Log("[MapSelectionUIController] Awake - checking for duplicate subscriptions");
+    private void Start()
+    {
+        // Wait one frame to ensure all HexTileSelectors are properly initialized
+        Debug.Log("[MapSelectionUIController] Start called, beginning delayed subscription");
+        StartCoroutine(DelayedSubscription());
     }
 
     private void OnEnable()
     {
-        // Subscribe to TilemapInteractionManager events if present
+        // Only resubscribe if we haven't already subscribed
+        if (Application.isPlaying && !hasSubscribed)
+        {
+            Debug.Log("[MapSelectionUIController] OnEnable called, resubscribing to events");
+            StartCoroutine(DelayedSubscription());
+        }
+    }
+
+    private System.Collections.IEnumerator DelayedSubscription()
+    {
+        yield return null; // Wait one frame
+        
+        Debug.Log("[MapSelectionUIController] DelayedSubscription running, subscribing to events");
+        
+        // Unsubscribe first to prevent duplicates
         if (tilemapInteractionManager != null)
         {
-            // Unsubscribe first to prevent duplicate subscriptions
             tilemapInteractionManager.OnTileSelected -= HandleTilemapTileSelected;
             tilemapInteractionManager.OnTileSelected += HandleTilemapTileSelected;
-            Debug.Log("[MapSelectionUIController] Subscribed to TilemapInteractionManager tile selection events");
+            Debug.Log("[MapSelectionUIController] Subscribed to TilemapInteractionManager.OnTileSelected");
         }
-
-        // Subscribe to any existing HexTileSelectors in scene
+        else
+        {
+            Debug.LogWarning("[MapSelectionUIController] tilemapInteractionManager is null!");
+        }
+        
         SubscribeToAllHexTileSelectors();
+        
+        hasSubscribed = true;
+        Debug.Log("[MapSelectionUIController] Event subscription complete, hasSubscribed set to true");
     }
 
     private void OnDisable()
@@ -53,6 +72,9 @@ public class MapSelectionUIController : MonoBehaviour
         }
 
         UnsubscribeFromAllHexTileSelectors();
+        
+        hasSubscribed = false;
+        Debug.Log("[MapSelectionUIController] OnDisable called, hasSubscribed reset to false");
     }
 
     private void SubscribeToAllHexTileSelectors()
@@ -60,7 +82,12 @@ public class MapSelectionUIController : MonoBehaviour
         var selectors = FindObjectsByType<HexTileSelector>(FindObjectsSortMode.None);
         foreach (var selector in selectors)
         {
-            selector.OnTileSelected += HandleHexTileSelected;
+            if (selector != null)
+            {
+                // Unsubscribe first to prevent duplicates
+                selector.OnTileSelected -= HandleHexTileSelected;
+                selector.OnTileSelected += HandleHexTileSelected;
+            }
         }
     }
 
@@ -69,7 +96,10 @@ public class MapSelectionUIController : MonoBehaviour
         var selectors = FindObjectsByType<HexTileSelector>(FindObjectsSortMode.None);
         foreach (var selector in selectors)
         {
-            selector.OnTileSelected -= HandleHexTileSelected;
+            if (selector != null)
+            {
+                selector.OnTileSelected -= HandleHexTileSelected;
+            }
         }
     }
 
@@ -81,7 +111,13 @@ public class MapSelectionUIController : MonoBehaviour
 
     private void HandleTilemapTileSelected(Vector3Int gridPos, TileBase tile)
     {
-        if (tileInfoUI == null) return;
+        Debug.Log($"[MapSelectionUIController] HandleTilemapTileSelected called with gridPos: {gridPos}, tile: {tile?.name ?? "null"}");
+        if (tileInfoUI == null) 
+        {
+            Debug.LogWarning("[MapSelectionUIController] tileInfoUI is null, cannot show tile info");
+            return;
+        }
+        Debug.Log("[MapSelectionUIController] Calling tileInfoUI.ShowForGridPosition");
         tileInfoUI.ShowForGridPosition(gridPos, tile);
     }
 }
