@@ -24,10 +24,7 @@ public class ExploreMapUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI statusText;
     [SerializeField] private TextMeshProUGUI playerHealthText;
     
-    [Header("Tile Information")]
-    [SerializeField] private GameObject tileInfoPanel;
-    [SerializeField] private TextMeshProUGUI tileInfoText;
-    [SerializeField] private Button moveToTileButton;
+
     
     [Header("Map Controls")]
     [SerializeField] private MapCameraController cameraController;
@@ -45,82 +42,18 @@ public class ExploreMapUI : MonoBehaviour
     {
         ValidateReferences();
         SetupButtonListeners();
-        SetupTileSelectionEvents();
+
         SetupHealthDisplay();
         
         // Fix raycast blocking issues that prevent button clicks
         FixRaycastBlockingIssues();
         
-        // Ensure tile info panel is hidden on scene load
-        EnsureTileInfoPanelHiddenOnStart();
-        
         UpdateUI();
-        
-        // Ensure tile info buttons work after a short delay to allow full initialization
-        StartCoroutine(EnsureTileInfoButtonsWorkDelayed());
-        
-        // Additional delay to ensure all components are properly initialized
-        StartCoroutine(DelayedTileInfoPanelCheck());
     }
     
-    private System.Collections.IEnumerator DelayedTileInfoPanelCheck()
-    {
-        // Wait for a few frames to ensure all components are initialized
-        yield return new WaitForSeconds(0.1f);
-        
-        Debug.Log("[ExploreMapUI] Performing delayed tile info panel check...");
-        
-        // Force hide any visible tile info panels
-        var allTileInfoPanels = FindObjectsByType<GameObject>(FindObjectsSortMode.None)
-            .Where(go => go.name.Contains("TileInfoPanel") || go.name.Contains("Tile Info"))
-            .ToArray();
-            
-        foreach (var panel in allTileInfoPanels)
-        {
-            if (panel.activeInHierarchy)
-            {
-                Debug.Log($"[ExploreMapUI] Delayed hiding of tile info panel: {panel.name}");
-                panel.SetActive(false);
-            }
-        }
-        
-        // Also ensure any MapTileInfoUI components are properly initialized
-        var tileInfoUI = FindFirstObjectByType<MapTileInfoUI>();
-        if (tileInfoUI != null)
-        {
-            Debug.Log("[ExploreMapUI] Delayed check - found MapTileInfoUI, ensuring proper initialization");
-            tileInfoUI.SendMessage("ForceHidePanel", SendMessageOptions.DontRequireReceiver);
-        }
-        
-        Debug.Log("[ExploreMapUI] Delayed tile info panel check complete");
-    }
+
     
-    private void EnsureTileInfoPanelHiddenOnStart()
-    {
-        Debug.Log("[ExploreMapUI] Ensuring tile info panel is hidden on scene load...");
-        
-        // Find and hide any visible TileInfoPanel GameObjects
-        var allTileInfoPanels = FindObjectsByType<GameObject>(FindObjectsSortMode.None)
-            .Where(go => go.name.Contains("TileInfoPanel") || go.name.Contains("Tile Info"))
-            .ToArray();
-            
-        foreach (var panel in allTileInfoPanels)
-        {
-            if (panel.activeInHierarchy)
-            {
-                Debug.Log($"[ExploreMapUI] Hiding tile info panel on scene load: {panel.name}");
-                panel.SetActive(false);
-            }
-        }
-        
-        // Also ensure any MapTileInfoUI components are properly initialized
-        var tileInfoUI = FindFirstObjectByType<MapTileInfoUI>();
-        if (tileInfoUI != null)
-        {
-            Debug.Log("[ExploreMapUI] Found MapTileInfoUI, ensuring proper initialization");
-            tileInfoUI.SendMessage("ForceHidePanel", SendMessageOptions.DontRequireReceiver);
-        }
-    }
+
     
     private void ValidateReferences()
     {
@@ -185,31 +118,10 @@ public class ExploreMapUI : MonoBehaviour
             resetViewButton.onClick.AddListener(OnResetViewClicked);
         }
         
-        if (moveToTileButton != null)
-        {
-            moveToTileButton.onClick.AddListener(OnMoveToTileClicked);
-        }
+
     }
     
-    private void SetupTileSelectionEvents()
-    {
-        // Find tilemap interaction manager and subscribe to its events
-        if (tilemapInteraction == null)
-        {
-            tilemapInteraction = FindFirstObjectByType<TilemapInteractionManager>();
-        }
-        
-        if (tilemapInteraction != null)
-        {
-            tilemapInteraction.OnTileSelected += OnTileSelected;
-            tilemapInteraction.OnTileHovered += OnTileHovered;
-            tilemapInteraction.OnTileUnhovered += OnTileUnhovered;
-        }
-        else
-        {
-            Debug.LogWarning("[ExploreMapUI] No TilemapInteractionManager found!");
-        }
-    }
+
     
     private void SetupHealthDisplay()
     {
@@ -266,8 +178,7 @@ public class ExploreMapUI : MonoBehaviour
         // Update player health display
         UpdatePlayerHealthDisplay();
         
-        // Update tile info panel
-        UpdateTileInfoPanel();
+
     }
     
     private void UpdatePlayerHealthDisplay()
@@ -292,38 +203,14 @@ public class ExploreMapUI : MonoBehaviour
         }
     }
     
-    private void UpdateTileInfoPanel()
-    {
-        if (tileInfoPanel == null) return;
-        
-        if (tilemapInteraction != null && tilemapInteraction.IsSelected)
-        {
-            tileInfoPanel.SetActive(true);
-            if (tileInfoText != null)
-            {
-                tileInfoText.text = tilemapInteraction.GetTileInfo(selectedTilePosition);
-            }
-            if (moveToTileButton != null)
-            {
-                moveToTileButton.interactable = true;
-            }
-        }
-        else
-        {
-            tileInfoPanel.SetActive(false);
-            if (moveToTileButton != null)
-            {
-                moveToTileButton.interactable = false;
-            }
-        }
-    }
+
     
     // Tile Selection Events
     private void OnTileSelected(Vector3Int gridPosition, TileBase tileData)
     {
         selectedTilePosition = gridPosition;
         selectedTileData = tileData;
-        UpdateTileInfoPanel();
+
         ShowStatusMessage($"Selected tile at {gridPosition}");
     }
     
@@ -374,18 +261,7 @@ public class ExploreMapUI : MonoBehaviour
         }
     }
     
-    private void OnMoveToTileClicked()
-    {
-        if (tilemapInteraction != null && tilemapInteraction.IsSelected)
-        {
-            if (cameraController != null)
-            {
-                Vector3 worldPosition = tilemapInteraction.GetWorldPosition(selectedTilePosition);
-                cameraController.FocusOnPosition(worldPosition);
-            }
-            ShowStatusMessage($"Moved to tile at {selectedTilePosition}");
-        }
-    }
+
     
     /// <summary>
     /// Update the UI with current game state
@@ -513,8 +389,7 @@ public class ExploreMapUI : MonoBehaviour
         
         Debug.Log($"[ExploreMapUI] Fixed raycast target on {fixedCount} UI elements");
         
-        // Also ensure the Tile Info panel buttons are properly set up
-        EnsureTileInfoButtonsWork();
+
     }
     
     private bool ShouldDisableRaycastTarget(UnityEngine.UI.Graphic uiElement)
@@ -540,21 +415,7 @@ public class ExploreMapUI : MonoBehaviour
         return true;
     }
     
-    private void EnsureTileInfoButtonsWork()
-    {
-        // Find the MapTileInfoUI and ensure its buttons work
-        var tileInfoUI = FindFirstObjectByType<MapTileInfoUI>();
-        if (tileInfoUI != null)
-        {
-            Debug.Log("[ExploreMapUI] Found MapTileInfoUI, ensuring buttons work...");
-            // This will trigger the raycast blocking fix in MapTileInfoUI
-            tileInfoUI.SendMessage("FixTileInfoPanelButtons", SendMessageOptions.DontRequireReceiver);
-        }
-        else
-        {
-            Debug.LogWarning("[ExploreMapUI] MapTileInfoUI not found!");
-        }
-    }
+
     
     [ContextMenu("Fix Raycast Blocking Issues")]
     public void FixRaycastBlockingIssuesManual()
@@ -584,30 +445,16 @@ public class ExploreMapUI : MonoBehaviour
         }
     }
     
-    [ContextMenu("Test Tile Info Buttons")]
-    public void TestTileInfoButtons()
-    {
-        Debug.Log("[ExploreMapUI] Testing tile info buttons...");
-        EnsureTileInfoButtonsWork();
-    }
+
     
-    private IEnumerator EnsureTileInfoButtonsWorkDelayed()
-    {
-        // Wait a few frames to ensure all components are fully initialized
-        yield return new WaitForEndOfFrame();
-        yield return new WaitForEndOfFrame();
-        
-        Debug.Log("[ExploreMapUI] Delayed tile info button fix...");
-        EnsureTileInfoButtonsWork();
-    }
+
 
     private void OnEnable()
     {
         // Refresh health display when returning to scene
         StartCoroutine(RefreshHealthDisplayDelayed());
         
-        // Ensure tile info panel is properly hidden and buttons work
-        StartCoroutine(EnsureTileInfoPanelWorksDelayed());
+
     }
     
     private System.Collections.IEnumerator RefreshHealthDisplayDelayed()
@@ -634,28 +481,5 @@ public class ExploreMapUI : MonoBehaviour
         UpdateUI();
     }
     
-    private System.Collections.IEnumerator EnsureTileInfoPanelWorksDelayed()
-    {
-        // Wait a few frames to ensure everything is initialized
-        yield return new WaitForSeconds(0.2f);
-        
-        // Find and ensure the MapTileInfoUI buttons work
-        var mapTileInfoUI = FindFirstObjectByType<MapTileInfoUI>();
-        if (mapTileInfoUI != null)
-        {
-            mapTileInfoUI.ForceEnsureButtonsWork();
-        }
-        
-        Debug.Log("[ExploreMapUI] Tile info panel setup complete");
-    }
-    
-    /// <summary>
-    /// Manually ensure tile info panel buttons work - useful for testing
-    /// </summary>
-    [ContextMenu("Ensure Tile Info Panel Works")]
-    public void EnsureTileInfoPanelWorks()
-    {
-        Debug.Log("[ExploreMapUI] Manually ensuring tile info panel works...");
-        StartCoroutine(EnsureTileInfoPanelWorksDelayed());
-    }
+
 } 

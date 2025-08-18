@@ -10,6 +10,12 @@ using System.Linq;
 /// </summary>
 public class MapTileInfoUI : MonoBehaviour
 {
+    // Static constructor to verify the script is loaded
+    static MapTileInfoUI()
+    {
+        Debug.Log("[MapTileInfoUI] Static constructor called - script is loaded");
+    }
+    
     [Header("Panel References")]
     [SerializeField] private GameObject panelRoot;
     [SerializeField] private TextMeshProUGUI titleText;
@@ -25,6 +31,7 @@ public class MapTileInfoUI : MonoBehaviour
     private string selectedRewardDescription = string.Empty;
     private bool selectedRewardIsCard = true;
     private bool isPanelOpen = false;
+    private CanvasGroup canvasGroup; // Add CanvasGroup reference
 
     public System.Action OnOpened;
     public System.Action OnClosed;
@@ -44,297 +51,459 @@ public class MapTileInfoUI : MonoBehaviour
 
     private void Awake()
     {
-        // Auto-wire common children if fields were not assigned in the Inspector
-        AutoWireChildrenIfMissing();
-
-        // Ensure panel starts completely hidden
+        Debug.Log("[MapTileInfoUI] Awake called");
+        
+        // Force enable this script component if it's disabled
+        if (!enabled)
+        {
+            enabled = true;
+            Debug.Log("[MapTileInfoUI] Forced enabled script component in Awake");
+        }
+        
+        // Ensure panel starts hidden initially
         if (panelRoot != null)
         {
             panelRoot.SetActive(false);
+            Debug.Log("[MapTileInfoUI] Panel hidden in Awake");
         }
-
-        // Remove any separate TileInfoCanvas that might be interfering
-        RemoveSeparateTileInfoCanvas();
+        else
+        {
+            Debug.LogWarning("[MapTileInfoUI] panelRoot is null in Awake!");
+        }
         
-        // Fix all UI issues comprehensively
-        FixAllUIIssues();
-
-        // Setup button listeners
-        if (goToBattleButton != null)
-        {
-            goToBattleButton.onClick.AddListener(OnGoToBattle);
-            Debug.Log("[MapTileInfoUI] Battle button listener added");
-        }
-        else
-        {
-            Debug.LogError("[MapTileInfoUI] goToBattleButton is null in Awake!");
-        }
-
-        if (closeButton != null)
-        {
-            closeButton.onClick.AddListener(Hide);
-            Debug.Log("[MapTileInfoUI] Close button listener added");
-        }
-        else
-        {
-            Debug.LogError("[MapTileInfoUI] closeButton is null in Awake!");
-        }
+        // Ensure CanvasGroup is set up
+        SetupCanvasGroup();
     }
     
     private void OnEnable()
     {
-        // When returning from battle, ensure the panel is hidden
-        if (panelRoot != null)
+        Debug.Log("[MapTileInfoUI] OnEnable called");
+        
+        // Force enable this script component if it's disabled
+        if (!enabled)
         {
-            panelRoot.SetActive(false);
+            enabled = true;
+            Debug.Log("[MapTileInfoUI] Forced enabled script component in OnEnable");
         }
-        isPanelOpen = false;
         
-        // Remove any separate TileInfoCanvas that might be interfering
-        RemoveSeparateTileInfoCanvas();
+        // Auto-wire common children if fields were not assigned in the Inspector
+        AutoWireChildrenIfMissing();
         
-        // Fix all UI issues comprehensively
-        FixAllUIIssues();
+        // Don't hide the panel here - let the calling code control when to show/hide
+        // isPanelOpen = false;
         
-        // Ensure buttons are properly configured
-        EnsureButtonsWork();
+        // Fix EventSystem issues that prevent button clicks
+        FixEventSystem();
+        
+        // Fix the MapCanvas GraphicRaycaster issue that's preventing tilemap rendering
+        FixMapCanvasRaycaster();
     }
     
     private void Start()
     {
-        // Ensure panel starts hidden
+        Debug.Log("[MapTileInfoUI] Start called");
+        
+        // Force enable this script component if it's disabled
+        if (!enabled)
+        {
+            enabled = true;
+            Debug.Log("[MapTileInfoUI] Forced enabled script component in Start");
+        }
+        
+        // Auto-wire common children if fields were not assigned in the Inspector (backup)
+        AutoWireChildrenIfMissing();
+        
+        // Ensure panel starts hidden initially
         if (panelRoot != null)
         {
             panelRoot.SetActive(false);
+            Debug.Log("[MapTileInfoUI] Panel hidden in Start");
         }
+        else
+        {
+            Debug.LogWarning("[MapTileInfoUI] panelRoot is null in Start!");
+        }
+        
+        // Fix the MapCanvas GraphicRaycaster issue that's preventing tilemap rendering
+        FixMapCanvasRaycaster();
+    }
+
+    /// <summary>
+    /// Ensures the CanvasGroup component is properly set up to block raycasts
+    /// </summary>
+    private void SetupCanvasGroup()
+    {
+        Debug.Log("[MapTileInfoUI] SetupCanvasGroup called");
+        
+        // Get or add CanvasGroup component
+        canvasGroup = GetComponent<CanvasGroup>();
+        if (canvasGroup == null)
+        {
+            canvasGroup = gameObject.AddComponent<CanvasGroup>();
+            Debug.Log("[MapTileInfoUI] Added CanvasGroup component");
+        }
+        else
+        {
+            Debug.Log("[MapTileInfoUI] Found existing CanvasGroup component");
+        }
+        
+        // Ensure it blocks raycasts so clicks don't pass through
+        canvasGroup.blocksRaycasts = true;
+        canvasGroup.interactable = true;
+        canvasGroup.alpha = 1f;
+        canvasGroup.ignoreParentGroups = false;
+        
+        // Also ensure the Image component blocks raycasts
+        var image = GetComponent<Image>();
+        if (image != null)
+        {
+            image.raycastTarget = true;
+            Debug.Log("[MapTileInfoUI] Set Image raycastTarget to true");
+        }
+        else
+        {
+            Debug.LogWarning("[MapTileInfoUI] No Image component found on TileInfoPanel!");
+        }
+        
+        // Check if we're on a Canvas and ensure proper sorting
+        var canvas = GetComponentInParent<Canvas>();
+        if (canvas != null)
+        {
+            Debug.Log($"[MapTileInfoUI] Found parent Canvas: {canvas.name}, Sort Order: {canvas.sortingOrder}");
+            
+            // Ensure the Canvas has a GraphicRaycaster
+            var raycaster = canvas.GetComponent<GraphicRaycaster>();
+            if (raycaster != null)
+            {
+                Debug.Log($"[MapTileInfoUI] Canvas has GraphicRaycaster: {raycaster.enabled}");
+            }
+            else
+            {
+                Debug.LogWarning("[MapTileInfoUI] Canvas missing GraphicRaycaster!");
+            }
+        }
+        else
+        {
+            Debug.LogWarning("[MapTileInfoUI] TileInfoPanel is not under a Canvas!");
+        }
+        
+        Debug.Log($"[MapTileInfoUI] CanvasGroup setup complete - blocksRaycasts: {canvasGroup.blocksRaycasts}, interactable: {canvasGroup.interactable}, alpha: {canvasGroup.alpha}");
+        
+        // Force Unity to update the raycast system
+        Canvas.ForceUpdateCanvases();
+    }
+    
+    /// <summary>
+    /// Force refresh the CanvasGroup settings and ensure proper raycast blocking
+    /// </summary>
+    public void ForceRefreshCanvasGroup()
+    {
+        Debug.Log("[MapTileInfoUI] ForceRefreshCanvasGroup called");
+        
+        // Re-setup CanvasGroup
+        SetupCanvasGroup();
+        
+        // Force the GameObject to be active to ensure proper initialization
+        if (gameObject.activeInHierarchy)
+        {
+            gameObject.SetActive(false);
+            gameObject.SetActive(true);
+            Debug.Log("[MapTileInfoUI] Forced GameObject refresh");
+        }
+        
+        // Ensure the panel is visible if it should be
+        if (isPanelOpen && panelRoot != null)
+        {
+            panelRoot.SetActive(false);
+            panelRoot.SetActive(true);
+            Debug.Log("[MapTileInfoUI] Forced panel refresh");
+        }
+        
+        // Force Unity to update the raycast system
+        Canvas.ForceUpdateCanvases();
+        
+        Debug.Log("[MapTileInfoUI] CanvasGroup refresh complete");
     }
 
     private void AutoWireChildrenIfMissing()
     {
-        // If panelRoot is not set, find the TileInfoPanel child
+        Debug.Log("[MapTileInfoUI] AutoWireChildrenIfMissing called");
+        
+        // If panelRoot is not set, use this GameObject (TileInfoPanel)
         if (panelRoot == null)
         {
-            var tileInfoPanel = GetComponentsInChildren<Transform>(includeInactive: true)
-                .FirstOrDefault(t => t.name.Contains("TileInfoPanel") || t.name.Contains("Tile Info"));
-            
-            if (tileInfoPanel != null)
-            {
-                panelRoot = tileInfoPanel.gameObject;
-            }
-            else
-            {
-                panelRoot = gameObject;
-            }
+            panelRoot = gameObject;
+            Debug.Log($"[MapTileInfoUI] Set panelRoot to: {gameObject.name}");
+        }
+        else
+        {
+            Debug.Log($"[MapTileInfoUI] panelRoot already set to: {panelRoot.name}");
         }
 
         // Helper local function to find a child by exact name and component type
         T FindChildByName<T>(string childName) where T : Component
         {
             var transforms = GetComponentsInChildren<Transform>(includeInactive: true);
+            Debug.Log($"[MapTileInfoUI] Searching for {childName} among {transforms.Length} children");
+            
             foreach (var t in transforms)
             {
+                Debug.Log($"[MapTileInfoUI] Checking child: {t.name}");
                 if (t.name == childName)
                 {
                     var comp = t.GetComponent<T>();
-                    if (comp != null) return comp;
+                    if (comp != null) 
+                    {
+                        Debug.Log($"[MapTileInfoUI] Found {childName}: {comp.name}");
+                        return comp;
+                    }
                 }
             }
+            Debug.LogWarning($"[MapTileInfoUI] Could not find {childName}");
             return null;
         }
 
-        if (titleText == null) titleText = FindChildByName<TMP_Text>("TitleText") as TextMeshProUGUI;
-        if (detailsText == null) detailsText = FindChildByName<TMP_Text>("DetailsText") as TextMeshProUGUI;
-        if (rewardText == null) rewardText = FindChildByName<TMP_Text>("RewardText") as TextMeshProUGUI;
-        if (costText == null) costText = FindChildByName<TMP_Text>("CostText") as TextMeshProUGUI;
+        if (titleText == null) 
+        {
+            titleText = FindChildByName<TextMeshProUGUI>("TitleText");
+            Debug.Log($"[MapTileInfoUI] titleText assigned: {titleText != null}");
+        }
+        
+        if (detailsText == null) 
+        {
+            detailsText = FindChildByName<TextMeshProUGUI>("DetailsText");
+            Debug.Log($"[MapTileInfoUI] detailsText assigned: {detailsText != null}");
+        }
+        
+        if (rewardText == null) 
+        {
+            rewardText = FindChildByName<TextMeshProUGUI>("RewardText");
+            Debug.Log($"[MapTileInfoUI] rewardText assigned: {rewardText != null}");
+        }
+        
+        if (costText == null) 
+        {
+            costText = FindChildByName<TextMeshProUGUI>("CostText");
+            Debug.Log($"[MapTileInfoUI] costText assigned: {costText != null}");
+        }
 
-        if (goToBattleButton == null) goToBattleButton = FindChildByName<Button>("GoToBattleButton");
-        if (closeButton == null) closeButton = FindChildByName<Button>("CloseButton");
+        if (goToBattleButton == null) 
+        {
+            goToBattleButton = FindChildByName<Button>("GoToBattleButton");
+            Debug.Log($"[MapTileInfoUI] goToBattleButton assigned: {goToBattleButton != null}");
+        }
+        
+        if (closeButton == null) 
+        {
+            closeButton = FindChildByName<Button>("CloseButton");
+            Debug.Log($"[MapTileInfoUI] closeButton assigned: {closeButton != null}");
+        }
+        
+        // Wire up button click events
+        WireUpButtonEvents();
+        
+        Debug.Log("[MapTileInfoUI] AutoWireChildrenIfMissing complete");
     }
     
     /// <summary>
-    /// Ensure buttons are properly configured and clickable
+    /// Connects button onClick events to their respective functions
     /// </summary>
-    private void EnsureButtonsWork()
+    private void WireUpButtonEvents()
     {
-        Debug.Log("[MapTileInfoUI] Ensuring buttons work...");
-        
+        // Wire up GoToBattle button
         if (goToBattleButton != null)
         {
-            goToBattleButton.interactable = true;
-            goToBattleButton.enabled = true;
-            
-            // Ensure button image has raycast target enabled
-            var buttonImage = goToBattleButton.GetComponent<Image>();
-            if (buttonImage != null)
-            {
-                buttonImage.raycastTarget = true;
-                buttonImage.enabled = true;
-            }
-            
-            Debug.Log($"[MapTileInfoUI] Battle button configured - Interactable: {goToBattleButton.interactable}");
+            // Clear existing listeners to avoid duplicates
+            goToBattleButton.onClick.RemoveAllListeners();
+            goToBattleButton.onClick.AddListener(OnGoToBattle);
+            Debug.Log("[MapTileInfoUI] Wired up GoToBattle button onClick event");
         }
         else
         {
-            Debug.LogWarning("[MapTileInfoUI] goToBattleButton is null!");
+            Debug.LogWarning("[MapTileInfoUI] GoToBattle button is null, cannot wire up events");
         }
         
+        // Wire up Close button
         if (closeButton != null)
         {
-            closeButton.interactable = true;
-            closeButton.enabled = true;
-            
-            // Ensure button image has raycast target enabled
-            var buttonImage = closeButton.GetComponent<Image>();
-            if (buttonImage != null)
-            {
-                buttonImage.raycastTarget = true;
-                buttonImage.enabled = true;
-            }
-            
-            Debug.Log($"[MapTileInfoUI] Close button configured - Interactable: {closeButton.interactable}");
+            // Clear existing listeners to avoid duplicates
+            closeButton.onClick.RemoveAllListeners();
+            closeButton.onClick.AddListener(Hide);
+            Debug.Log("[MapTileInfoUI] Wired up Close button onClick event");
         }
         else
         {
-            Debug.LogWarning("[MapTileInfoUI] closeButton is null!");
+            Debug.LogWarning("[MapTileInfoUI] Close button is null, cannot wire up events");
         }
+    }
+    
+    private void DebugListAllChildren()
+    {
+        Debug.Log("[MapTileInfoUI] === DEBUG: Listing all children ===");
+        var transforms = GetComponentsInChildren<Transform>(includeInactive: true);
+        Debug.Log($"[MapTileInfoUI] Found {transforms.Length} children:");
         
-        // Ensure the panel is properly configured
-        if (panelRoot != null)
+        foreach (var t in transforms)
         {
-            // Make sure the panel is on the UI layer
-            panelRoot.layer = 5; // UI layer
+            var textComponent = t.GetComponent<TextMeshProUGUI>();
+            var buttonComponent = t.GetComponent<Button>();
             
-            // Check for CanvasGroup on the panel
-            var panelCanvasGroup = panelRoot.GetComponent<CanvasGroup>();
-            if (panelCanvasGroup != null)
-            {
-                panelCanvasGroup.interactable = true;
-                panelCanvasGroup.blocksRaycasts = true;
-                panelCanvasGroup.alpha = 1f;
-            }
+            Debug.Log($"[MapTileInfoUI] Child: {t.name} - TextMeshProUGUI: {textComponent != null}, Button: {buttonComponent != null}");
         }
-        else
-        {
-            Debug.LogWarning("[MapTileInfoUI] panelRoot is null!");
-        }
-        
-        // Force UI layout recalculation
-        Canvas.ForceUpdateCanvases();
-        
-        // Check EventSystem status (essential for button clicks)
-        CheckEventSystemStatus();
-
-        // Check for UI raycasting issues
-        CheckUIRaycastingIssues();
-        
-        // Fix multiple Canvas conflicts if they exist
-        FixMultipleCanvasConflicts();
-        
-        Debug.Log("[MapTileInfoUI] Button setup complete");
+        Debug.Log("[MapTileInfoUI] === END DEBUG ===");
     }
     
     /// <summary>
-    /// Check if EventSystem is working properly
+    /// Fix the MapCanvas GraphicRaycaster and other issues that prevent tilemap rendering
     /// </summary>
-    private void CheckEventSystemStatus()
+    private void FixMapCanvasRaycaster()
     {
-        var eventSystem = FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>();
-        if (eventSystem != null)
+        Debug.Log("[MapTileInfoUI] Fixing tilemap rendering issues...");
+        
+        // Fix 1: Enable the MapCanvas GraphicRaycaster
+        var mapCanvas = FindObjectsByType<Canvas>(FindObjectsSortMode.None)
+            .FirstOrDefault(c => c.name == "MapCanvas");
+        
+        if (mapCanvas != null)
         {
-            Debug.Log($"[MapTileInfoUI] EventSystem found - Enabled: {eventSystem.enabled}");
+            // Enable the GraphicRaycaster component
+            var raycaster = mapCanvas.GetComponent<GraphicRaycaster>();
+            if (raycaster != null && !raycaster.enabled)
+            {
+                raycaster.enabled = true;
+                Debug.Log("[MapTileInfoUI] Fixed: Enabled MapCanvas GraphicRaycaster");
+            }
             
-            // Check for input modules
-            var standaloneInput = eventSystem.GetComponent<UnityEngine.EventSystems.StandaloneInputModule>();
-            if (standaloneInput != null)
+            // Ensure the Canvas itself is enabled
+            if (!mapCanvas.enabled)
             {
-                Debug.Log($"[MapTileInfoUI] StandaloneInputModule found - Enabled: {standaloneInput.enabled}");
-            }
-            else
-            {
-                Debug.LogWarning("[MapTileInfoUI] No StandaloneInputModule found on EventSystem!");
+                mapCanvas.enabled = true;
+                Debug.Log("[MapTileInfoUI] Fixed: Enabled MapCanvas");
             }
         }
-        else
-        {
-            Debug.LogError("[MapTileInfoUI] No EventSystem found in scene!");
-        }
-    }
-
-    /// <summary>
-    /// Check for UI elements that might be blocking button interactions
-    /// </summary>
-    private void CheckForBlockingUIElements()
-    {
-        if (goToBattleButton == null || closeButton == null) return;
         
-        // Check if any UI elements are positioned over the buttons
-        var allUIElements = FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.None);
-        int blockingCount = 0;
-        
-        foreach (var uiElement in allUIElements)
+        // Fix 2: Ensure cameras can see the tilemap
+        var allCameras = FindObjectsByType<Camera>(FindObjectsSortMode.None);
+        foreach (var camera in allCameras)
         {
-            if (uiElement == null || uiElement == goToBattleButton.GetComponent<Image>() || uiElement == closeButton.GetComponent<Image>())
-                continue;
-                
-            // Check if this element has raycast target enabled and might be blocking
-            if (uiElement.raycastTarget && uiElement.gameObject.activeInHierarchy)
+            if (camera != null && camera.enabled)
             {
-                // Check if it's positioned over our buttons
-                if (IsElementOverButton(uiElement, goToBattleButton) || IsElementOverButton(uiElement, closeButton))
+                // Check if camera can see layer 0 (Default layer where tilemap is)
+                if ((camera.cullingMask & 1) == 0)
                 {
-                    Debug.LogWarning($"[MapTileInfoUI] Potential blocking UI element: {uiElement.name} on {uiElement.gameObject.name}");
-                    blockingCount++;
+                    camera.cullingMask |= 1; // Add layer 0 to culling mask
+                    Debug.Log($"[MapTileInfoUI] Fixed: Added layer 0 to {camera.name} culling mask");
                 }
             }
         }
         
-        if (blockingCount > 0)
+        // Fix 3: Ensure Grid and Tilemap are active and enabled
+        var grid = FindFirstObjectByType<UnityEngine.Grid>();
+        if (grid != null)
         {
-            Debug.LogWarning($"[MapTileInfoUI] Found {blockingCount} potentially blocking UI elements");
-        }
-        else
-        {
-            Debug.Log("[MapTileInfoUI] No blocking UI elements found");
-        }
-    }
-    
-    /// <summary>
-    /// Check if a UI element is positioned over a button
-    /// </summary>
-    private bool IsElementOverButton(UnityEngine.UI.Graphic element, Button button)
-    {
-        if (element == null || button == null) return false;
-        
-        var elementRect = element.rectTransform;
-        var buttonRect = button.GetComponent<RectTransform>();
-        
-        if (elementRect == null || buttonRect == null) return false;
-        
-        // Simple overlap check - if the element's rect overlaps with the button's rect
-        var elementCorners = new Vector3[4];
-        var buttonCorners = new Vector3[4];
-        
-        elementRect.GetWorldCorners(elementCorners);
-        buttonRect.GetWorldCorners(buttonCorners);
-        
-        // Check if any corner of the element is within the button's bounds
-        foreach (var corner in elementCorners)
-        {
-            if (corner.x >= buttonCorners[0].x && corner.x <= buttonCorners[2].x &&
-                corner.y >= buttonCorners[0].y && corner.y <= buttonCorners[2].y)
+            if (!grid.enabled)
             {
-                return true;
+                grid.enabled = true;
+                Debug.Log("[MapTileInfoUI] Fixed: Enabled Grid component");
+            }
+            if (!grid.gameObject.activeInHierarchy)
+            {
+                grid.gameObject.SetActive(true);
+                Debug.Log("[MapTileInfoUI] Fixed: Activated Grid GameObject");
             }
         }
         
-        return false;
+        var tilemap = FindFirstObjectByType<UnityEngine.Tilemaps.Tilemap>();
+        if (tilemap != null)
+        {
+            if (!tilemap.enabled)
+            {
+                tilemap.enabled = true;
+                Debug.Log("[MapTileInfoUI] Fixed: Enabled Tilemap component");
+            }
+            if (!tilemap.gameObject.activeInHierarchy)
+            {
+                tilemap.gameObject.SetActive(true);
+                Debug.Log("[MapTileInfoUI] Fixed: Activated Tilemap GameObject");
+            }
+            
+            // Check TilemapRenderer
+            var renderer = tilemap.GetComponent<UnityEngine.Tilemaps.TilemapRenderer>();
+            if (renderer != null && !renderer.enabled)
+            {
+                renderer.enabled = true;
+                Debug.Log("[MapTileInfoUI] Fixed: Enabled TilemapRenderer");
+            }
+        }
+        
+        // Fix 4: Force camera rendering update
+        foreach (var camera in allCameras)
+        {
+            if (camera != null && camera.enabled)
+            {
+                camera.Render();
+                Debug.Log($"[MapTileInfoUI] Forced render on {camera.name}");
+            }
+        }
+        
+        Debug.Log("[MapTileInfoUI] Tilemap rendering fixes complete");
+    }
+    
+    /// <summary>
+    /// Automatically fix EventSystem issues by ensuring it has a StandaloneInputModule
+    /// </summary>
+    private void FixEventSystem()
+    {
+        Debug.Log("[MapTileInfoUI] Fixing EventSystem issues...");
+        
+        var eventSystem = FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>();
+        if (eventSystem != null)
+        {
+            // Check if EventSystem has a StandaloneInputModule
+            var inputModule = eventSystem.GetComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+            if (inputModule == null)
+            {
+                // Add StandaloneInputModule if missing
+                inputModule = eventSystem.gameObject.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+                Debug.Log("[MapTileInfoUI] Fixed: Added missing StandaloneInputModule to EventSystem");
+                
+                // Configure the input module with default settings
+                inputModule.horizontalAxis = "Horizontal";
+                inputModule.verticalAxis = "Vertical";
+                inputModule.submitButton = "Submit";
+                inputModule.cancelButton = "Cancel";
+                inputModule.inputActionsPerSecond = 10;
+                inputModule.repeatDelay = 0.5f;
+            }
+            else
+            {
+                Debug.Log("[MapTileInfoUI] EventSystem already has StandaloneInputModule");
+            }
+            
+            // Ensure the EventSystem is enabled
+            if (!eventSystem.enabled)
+            {
+                eventSystem.enabled = true;
+                Debug.Log("[MapTileInfoUI] Fixed: Enabled EventSystem");
+            }
+        }
+        else
+        {
+            Debug.LogWarning("[MapTileInfoUI] No EventSystem found in scene - UI buttons won't work!");
+        }
+        
+        Debug.Log("[MapTileInfoUI] EventSystem fixes complete");
     }
 
     public void Hide()
     {
+        Debug.Log("[MapTileInfoUI] Hide() called");
+        Debug.Log($"[MapTileInfoUI] Hide() - panelRoot is null: {panelRoot == null}");
         if (panelRoot != null)
         {
+            Debug.Log($"[MapTileInfoUI] Hide() - Before hiding, panelRoot.activeInHierarchy: {panelRoot.activeInHierarchy}");
             panelRoot.SetActive(false);
+            Debug.Log($"[MapTileInfoUI] Hide() - After hiding, panelRoot.activeInHierarchy: {panelRoot.activeInHierarchy}");
         }
         
         isPanelOpen = false;
@@ -358,12 +527,6 @@ public class MapTileInfoUI : MonoBehaviour
 
     public void ShowForGridPosition(Vector3Int gridPos, UnityEngine.Tilemaps.TileBase tileBase)
     {
-        // Remove any separate TileInfoCanvas that might be interfering
-        RemoveSeparateTileInfoCanvas();
-        
-        // Fix all UI issues comprehensively
-        FixAllUIIssues();
-        
         string tileName = tileBase != null ? tileBase.name : "Unknown";
         string header = $"Tile {gridPos.x},{gridPos.y}";
         string details = $"Tile Asset: {tileName}\nHas Encounter: Likely";
@@ -372,17 +535,43 @@ public class MapTileInfoUI : MonoBehaviour
         ApplyAndShow(header, details, cost);
     }
 
+    /// <summary>
+    /// Force this instance to initialize
+    /// </summary>
+    public void ForceInitialize()
+    {
+        Debug.Log($"[MapTileInfoUI] ForceInitialize called on {name}");
+        
+        // Run initialization
+        AutoWireChildrenIfMissing();
+    }
+
     private void ApplyAndShow(string header, string details, int energyCost)
     {
+        Debug.Log($"[MapTileInfoUI] ApplyAndShow called with header: '{header}', details: '{details}', cost: {energyCost}");
+        
+        // Check if we have valid content to show
         if (string.IsNullOrEmpty(header) && string.IsNullOrEmpty(details))
         {
+            Debug.Log("[MapTileInfoUI] Header and details are empty, hiding panel");
             Hide();
             return;
         }
         
-        if (titleText != null) titleText.text = header;
-        if (detailsText != null) detailsText.text = details;
-        if (costText != null) costText.text = $"Energy Cost: {energyCost}";
+        // Only proceed if we have the required components
+        if (titleText == null || detailsText == null || rewardText == null || costText == null)
+        {
+            Debug.LogError("[MapTileInfoUI] Required text components are missing, cannot show panel");
+            return;
+        }
+        
+        // Ensure CanvasGroup is properly set up before showing
+        SetupCanvasGroup();
+        
+        // Set the text content
+        titleText.text = header;
+        detailsText.text = details;
+        costText.text = $"Energy Cost: {energyCost}";
 
         // Pick a random reward to preview
         bool showCard = Random.value > 0.5f;
@@ -398,21 +587,18 @@ public class MapTileInfoUI : MonoBehaviour
             selectedRewardDescription = $"Fungus: {fungus}";
         }
 
-        if (rewardText != null) rewardText.text = $"Potential Reward: {selectedRewardDescription}";
+        rewardText.text = $"Potential Reward: {selectedRewardDescription}";
 
+        // Show the panel
         if (panelRoot != null)
         {
-            // Remove any separate TileInfoCanvas that might be interfering
-            RemoveSeparateTileInfoCanvas();
-            
-            // Fix all UI issues comprehensively
-            FixAllUIIssues();
-            
             panelRoot.SetActive(true);
             isPanelOpen = true;
-            
-            // Ensure buttons work when showing the panel
-            EnsureButtonsWork();
+            Debug.Log($"[MapTileInfoUI] Panel activated: {panelRoot.name}");
+        }
+        else
+        {
+            Debug.LogError("[MapTileInfoUI] panelRoot is null!");
         }
         
         OnOpened?.Invoke();
@@ -433,21 +619,12 @@ public class MapTileInfoUI : MonoBehaviour
         
         if (panelRoot != null)
         {
-            // Remove any separate TileInfoCanvas that might be interfering
-            RemoveSeparateTileInfoCanvas();
-            
-            // Fix all UI issues comprehensively
-            FixAllUIIssues();
-            
             panelRoot.SetActive(true);
             isPanelOpen = true;
-            
-            // Ensure buttons work when showing the panel
-            EnsureButtonsWork();
         }
     }
 
-    private void OnGoToBattle()
+    public void OnGoToBattle()
     {
         // Persist selected reward to the battle context
         if (!string.IsNullOrEmpty(selectedRewardDescription))
@@ -493,12 +670,6 @@ public class MapTileInfoUI : MonoBehaviour
             return;
         }
 
-        // Remove any separate TileInfoCanvas that might be interfering
-        RemoveSeparateTileInfoCanvas();
-
-        // Fix all UI issues comprehensively
-        FixAllUIIssues();
-
         // Create header and details from tile data
         string header = $"Tile ({tileData.tileType})";
         string details = $"Type: {tileData.tileType}\nEnergy Cost: {tileData.energyCost}\nHas Encounter: {tileData.hasEncounter}";
@@ -506,745 +677,546 @@ public class MapTileInfoUI : MonoBehaviour
         
         // Show the panel with tile information
         ApplyAndShow(header, details, cost);
-        
-        Debug.Log($"[MapTileInfoUI] Showing tile info for: {tileData.tileType}");
     }
     
     /// <summary>
-    /// Configure MapCanvas to prevent input conflicts
+    /// Context menu option to debug tilemap rendering issues
     /// </summary>
-    private void ConfigureMapCanvas()
+    [ContextMenu("Debug Tilemap Rendering")]
+    public void DebugTilemapRendering()
     {
-        Debug.Log("[MapTileInfoUI] Configuring MapCanvas to prevent input conflicts...");
+        Debug.Log("=== TILEMAP RENDERING DEBUG ===");
         
-        // Find all canvases and look for MapCanvas specifically
-        var allCanvases = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
-        var mapCanvas = allCanvases.FirstOrDefault(c => c.name == "MapCanvas");
+        // Check cameras
+        var allCameras = FindObjectsByType<Camera>(FindObjectsSortMode.None);
+        Debug.Log($"Found {allCameras.Length} cameras:");
+        foreach (var camera in allCameras)
+        {
+            if (camera != null)
+            {
+                Debug.Log($"  {camera.name}: Enabled={camera.enabled}, CullingMask={camera.cullingMask}, Depth={camera.depth}");
+            }
+        }
         
+        // Check Grid
+        var grid = FindFirstObjectByType<UnityEngine.Grid>();
+        if (grid != null)
+        {
+            Debug.Log($"Grid: Enabled={grid.enabled}, Active={grid.gameObject.activeInHierarchy}, Layer={grid.gameObject.layer}");
+        }
+        else
+        {
+            Debug.LogError("No Grid found in scene!");
+        }
+        
+        // Check Tilemap
+        var tilemap = FindFirstObjectByType<UnityEngine.Tilemaps.Tilemap>();
+        if (tilemap != null)
+        {
+            Debug.Log($"Tilemap: Enabled={tilemap.enabled}, Active={tilemap.gameObject.activeInHierarchy}, Layer={tilemap.gameObject.layer}");
+            
+            var renderer = tilemap.GetComponent<UnityEngine.Tilemaps.TilemapRenderer>();
+            if (renderer != null)
+            {
+                Debug.Log($"TilemapRenderer: Enabled={renderer.enabled}");
+            }
+        }
+        else
+        {
+            Debug.LogError("No Tilemap found in scene!");
+        }
+        
+        // Check MapCanvas
+        var mapCanvas = FindObjectsByType<Canvas>(FindObjectsSortMode.None)
+            .FirstOrDefault(c => c.name == "MapCanvas");
         if (mapCanvas != null)
         {
-            Debug.Log($"[MapTileInfoUI] Found MapCanvas: {mapCanvas.name} - configuring to prevent input conflicts...");
+            Debug.Log($"MapCanvas: Enabled={mapCanvas.enabled}, Active={mapCanvas.gameObject.activeInHierarchy}");
             
-            // Configure MapCanvas for rendering only (no input)
-            mapCanvas.enabled = true;
-            mapCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            mapCanvas.sortingOrder = 1; // Higher than main canvas but won't block input
-            mapCanvas.gameObject.layer = 5;
-            
-            // CRITICAL: Disable GraphicRaycaster to prevent input conflicts
             var raycaster = mapCanvas.GetComponent<GraphicRaycaster>();
             if (raycaster != null)
             {
-                raycaster.enabled = false;
-                Debug.Log("[MapTileInfoUI] Disabled GraphicRaycaster on MapCanvas - input conflicts should be resolved");
-            }
-            else
-            {
-                Debug.Log("[MapTileInfoUI] No GraphicRaycaster found on MapCanvas");
+                Debug.Log($"MapCanvas GraphicRaycaster: Enabled={raycaster.enabled}");
             }
         }
         else
         {
-            Debug.Log("[MapTileInfoUI] No MapCanvas found in scene");
+            Debug.LogError("No MapCanvas found in scene!");
         }
-    }
-
-    /// <summary>
-    /// Automatically fix all canvas and UI issues
-    /// </summary>
-    private void FixAllUIIssues()
-    {
-        Debug.Log("[MapTileInfoUI] Fixing all UI issues automatically...");
-        
-        // Remove any separate TileInfoCanvas
-        RemoveSeparateTileInfoCanvas();
-        
-        // Configure MapCanvas to prevent input conflicts
-        ConfigureMapCanvas();
-        
-        // Fix multiple canvas conflicts
-        FixMultipleCanvasConflicts();
-        
-        // Force fix UI raycasting
-        ForceFixUIRaycasting();
-        
-        // Ensure buttons work
-        EnsureButtonsWork();
-        
-        Debug.Log("[MapTileInfoUI] All UI issues automatically fixed!");
-    }
-
-    /// <summary>
-    /// Public method to force ensure buttons work - can be called from other scripts
-    /// </summary>
-    public void ForceEnsureButtonsWork()
-    {
-        Debug.Log("[MapTileInfoUI] Force ensuring buttons work...");
-        EnsureButtonsWork();
-    }
-
-    /// <summary>
-    /// Force fix common UI raycasting issues
-    /// </summary>
-    private void ForceFixUIRaycasting()
-    {
-        Debug.Log("[MapTileInfoUI] Force fixing UI raycasting issues...");
-        
-        // Remove any separate TileInfoCanvas that might be interfering
-        RemoveSeparateTileInfoCanvas();
-        
-        // Force fix Canvas settings
-        var canvas = GetComponentInParent<Canvas>();
-        if (canvas != null)
-        {
-            // Ensure Canvas is properly configured
-            canvas.enabled = true;
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 0; // Keep at base level
-            
-            // Force add/enable GraphicRaycaster
-            var raycaster = canvas.GetComponent<GraphicRaycaster>();
-            if (raycaster == null)
-            {
-                raycaster = canvas.gameObject.AddComponent<GraphicRaycaster>();
-                Debug.Log("[MapTileInfoUI] Added GraphicRaycaster to Canvas");
-            }
-            raycaster.enabled = true;
-            
-            // Ensure Canvas is on UI layer
-            canvas.gameObject.layer = 5; // UI layer
-        }
-        
-        // Force fix panel settings
-        if (panelRoot != null)
-        {
-            panelRoot.layer = 5; // UI layer
-            
-            // Remove any blocking colliders
-            var colliders = panelRoot.GetComponents<Collider>();
-            foreach (var collider in colliders)
-            {
-                Debug.LogWarning($"[MapTileInfoUI] Removing blocking collider: {collider.GetType().Name}");
-                DestroyImmediate(collider);
-            }
-            
-            // Fix CanvasGroup if present
-            var panelCanvasGroup = panelRoot.GetComponent<CanvasGroup>();
-            if (panelCanvasGroup != null)
-            {
-                panelCanvasGroup.interactable = true;
-                panelCanvasGroup.blocksRaycasts = true;
-                panelCanvasGroup.alpha = 1f;
-            }
-        }
-        
-        // Force fix button settings
-        if (goToBattleButton != null)
-        {
-            goToBattleButton.interactable = true;
-            goToBattleButton.enabled = true;
-            
-            var buttonImage = goToBattleButton.GetComponent<Image>();
-            if (buttonImage != null)
-            {
-                buttonImage.raycastTarget = true;
-                buttonImage.enabled = true;
-            }
-        }
-        
-        if (closeButton != null)
-        {
-            closeButton.interactable = true;
-            closeButton.enabled = true;
-            
-            var buttonImage = closeButton.GetComponent<Image>();
-            if (buttonImage != null)
-            {
-                buttonImage.raycastTarget = true;
-                buttonImage.enabled = true;
-            }
-        }
-        
-        // Force UI update
-        Canvas.ForceUpdateCanvases();
-        
-        Debug.Log("[MapTileInfoUI] UI raycasting fixes applied");
-    }
-    
-    /// <summary>
-    /// Fix multiple Canvas conflicts that prevent UI raycasting
-    /// </summary>
-    private void FixMultipleCanvasConflicts()
-    {
-        Debug.Log("[MapTileInfoUI] Fixing multiple Canvas conflicts...");
-        
-        // Remove any separate TileInfoCanvas that might be interfering
-        RemoveSeparateTileInfoCanvas();
-        
-        // Find all Canvases
-        var allCanvases = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
-        
-        // Find the main UI Canvas - prioritize by name and hierarchy position
-        var mainCanvas = allCanvases.FirstOrDefault(c => c.name == "Canvas");
-        var mapCanvas = allCanvases.FirstOrDefault(c => c.name == "MapCanvas");
-        
-        if (mainCanvas != null)
-        {
-            Debug.Log("[MapTileInfoUI] Found main Canvas - checking configuration...");
-            
-            // DON'T change the main Canvas settings - just verify they're correct
-            if (!mainCanvas.enabled)
-            {
-                mainCanvas.enabled = true;
-                Debug.Log("[MapTileInfoUI] Enabled main Canvas");
-            }
-            
-            // DON'T change renderMode or sortingOrder - preserve existing settings
-            Debug.Log($"[MapTileInfoUI] Main Canvas settings preserved - RenderMode: {mainCanvas.renderMode}, SortingOrder: {mainCanvas.sortingOrder}");
-            
-            // Only ensure GraphicRaycaster is enabled
-            var mainRaycaster = mainCanvas.GetComponent<GraphicRaycaster>();
-            if (mainRaycaster != null && !mainRaycaster.enabled)
-            {
-                mainRaycaster.enabled = true;
-                Debug.Log("[MapTileInfoUI] Enabled main Canvas GraphicRaycaster");
-            }
-            else if (mainRaycaster == null)
-            {
-                mainRaycaster = mainCanvas.gameObject.AddComponent<GraphicRaycaster>();
-                Debug.Log("[MapTileInfoUI] Added GraphicRaycaster to main Canvas");
-            }
-            
-            // Configure MapCanvas to NOT interfere with input
-            if (mapCanvas != null)
-            {
-                Debug.Log("[MapTileInfoUI] Configuring MapCanvas to prevent input conflicts...");
-                mapCanvas.enabled = true;
-                mapCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                mapCanvas.sortingOrder = 1; // Slightly higher than main canvas
-                mapCanvas.gameObject.layer = 5;
-                
-                // CRITICAL: Disable GraphicRaycaster on MapCanvas to prevent input conflicts
-                var mapRaycaster = mapCanvas.GetComponent<GraphicRaycaster>();
-                if (mapRaycaster != null)
-                {
-                    mapRaycaster.enabled = false;
-                    Debug.Log("[MapTileInfoUI] Disabled GraphicRaycaster on MapCanvas to prevent input conflicts");
-                }
-            }
-            
-            // Don't move UI elements - this was causing the skewed selection highlight
-            Debug.Log("[MapTileInfoUI] UI elements left in their current position to prevent layout issues");
-            
-            // Force UI update
-            Canvas.ForceUpdateCanvases();
-            
-            Debug.Log("[MapTileInfoUI] Canvas conflicts fixed - UI should now work properly");
-        }
-        else
-        {
-            Debug.LogWarning("[MapTileInfoUI] Could not find main Canvas");
-        }
-    }
-    
-    /// <summary>
-    /// Remove any separate TileInfoCanvas that might be interfering
-    /// </summary>
-    private void RemoveSeparateTileInfoCanvas()
-    {
-        Debug.Log("[MapTileInfoUI] Looking for separate TileInfoCanvas to remove...");
-        
-        var allCanvases = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
-        var tileInfoCanvas = allCanvases.FirstOrDefault(c => c.name == "TileInfoCanvas");
-        
-        if (tileInfoCanvas != null)
-        {
-            Debug.Log("[MapTileInfoUI] Found separate TileInfoCanvas - removing it to prevent conflicts...");
-            
-            // Don't move UI elements - this was causing layout issues
-            Debug.Log("[MapTileInfoUI] UI elements left in their current position to prevent layout issues");
-            
-            // Destroy the separate TileInfoCanvas
-            DestroyImmediate(tileInfoCanvas.gameObject);
-            Debug.Log("[MapTileInfoUI] Removed separate TileInfoCanvas - conflicts should be resolved");
-        }
-        else
-        {
-            Debug.Log("[MapTileInfoUI] No separate TileInfoCanvas found");
-        }
-    }
-
-    /// <summary>
-    /// Check for multiple Canvases that might be interfering
-    /// </summary>
-    private void CheckMultipleCanvases()
-    {
-        Debug.Log("[MapTileInfoUI] Checking for multiple Canvases...");
-        
-        // Remove any separate TileInfoCanvas that might be interfering
-        RemoveSeparateTileInfoCanvas();
-        
-        var allCanvases = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
-        Debug.Log($"[MapTileInfoUI] Found {allCanvases.Length} Canvases in scene");
-        
-        for (int i = 0; i < allCanvases.Length; i++)
-        {
-            var canvas = allCanvases[i];
-            var raycaster = canvas.GetComponent<GraphicRaycaster>();
-            
-            Debug.Log($"[MapTileInfoUI] Canvas {i}: {canvas.name} - Enabled: {canvas.enabled}, RenderMode: {canvas.renderMode}, SortingOrder: {canvas.sortingOrder}, Layer: {canvas.gameObject.layer}");
-            Debug.Log($"[MapTileInfoUI]   GraphicRaycaster: {(raycaster != null ? $"Enabled: {raycaster.enabled}" : "MISSING")}");
-            
-            // Check if this Canvas has our UI elements
-            var hasOurUI = canvas.transform.Find("TileInfoPanel") != null || 
-                           canvas.transform.Find("Tile Info") != null ||
-                           canvas.GetComponentsInChildren<MapTileInfoUI>(true).Length > 0;
-            
-            if (hasOurUI)
-            {
-                Debug.Log($"[MapTileInfoUI]   *** This Canvas contains our UI elements ***");
-            }
-        }
-        
-        // Check if there are conflicting Canvas settings
-        if (allCanvases.Length > 1)
-        {
-            Debug.LogWarning("[MapTileInfoUI] Multiple Canvases found - this might cause UI raycasting conflicts!");
-            
-            // Find the main UI Canvas - prioritize by name
-            var mainCanvas = allCanvases.FirstOrDefault(c => c.name == "Canvas");
-            if (mainCanvas != null)
-            {
-                Debug.Log($"[MapTileInfoUI] Main UI Canvas: {mainCanvas.name}");
-            }
-            else
-            {
-                // Fallback to first ScreenSpaceOverlay canvas
-                var fallbackCanvas = allCanvases.FirstOrDefault(c => c.renderMode == RenderMode.ScreenSpaceOverlay);
-                if (fallbackCanvas != null)
-                {
-                    Debug.Log($"[MapTileInfoUI] Fallback Main UI Canvas: {fallbackCanvas.name}");
-                }
-            }
-        }
-    }
-
-    /// <summary>
-    /// Check for UI raycasting issues that prevent button clicks
-    /// </summary>
-    private void CheckUIRaycastingIssues()
-    {
-        Debug.Log("[MapTileInfoUI] Checking UI raycasting issues...");
-        
-        // Check the Canvas hierarchy
-        var canvas = GetComponentInParent<Canvas>();
-        if (canvas != null)
-        {
-            Debug.Log($"[MapTileInfoUI] Canvas: {canvas.name} - Enabled: {canvas.enabled}, RenderMode: {canvas.renderMode}, SortingOrder: {canvas.sortingOrder}");
-            
-            // Check if Canvas is on the correct layer
-            Debug.Log($"[MapTileInfoUI] Canvas layer: {canvas.gameObject.layer} (should be 5 for UI)");
-            
-            // Check GraphicRaycaster
-            var raycaster = canvas.GetComponent<GraphicRaycaster>();
-            if (raycaster != null)
-            {
-                Debug.Log($"[MapTileInfoUI] GraphicRaycaster: Enabled: {raycaster.enabled}, BlockingObjects: {raycaster.blockingObjects}");
-            }
-            else
-            {
-                Debug.LogError("[MapTileInfoUI] No GraphicRaycaster found on Canvas!");
-            }
-            
-            // Check CanvasGroup on Canvas
-            var canvasGroup = canvas.GetComponent<CanvasGroup>();
-            if (canvasGroup != null)
-            {
-                Debug.Log($"[MapTileInfoUI] Canvas CanvasGroup - Interactable: {canvasGroup.interactable}, BlocksRaycasts: {canvasGroup.blocksRaycasts}, Alpha: {canvasGroup.alpha}");
-            }
-        }
-        else
-        {
-            Debug.LogError("[MapTileInfoUI] No Canvas found in parent hierarchy!");
-        }
-        
-        // Check the panel itself
-        if (panelRoot != null)
-        {
-            Debug.Log($"[MapTileInfoUI] Panel: {panelRoot.name} - Active: {panelRoot.activeInHierarchy}, Layer: {panelRoot.layer}");
-            
-            // Check if panel has any blocking components
-            var panelCanvasGroup = panelRoot.GetComponent<CanvasGroup>();
-            if (panelCanvasGroup != null)
-            {
-                Debug.Log($"[MapTileInfoUI] Panel CanvasGroup - Interactable: {panelCanvasGroup.interactable}, BlocksRaycasts: {panelCanvasGroup.blocksRaycasts}, Alpha: {panelCanvasGroup.alpha}");
-            }
-            
-            // Check if panel has any blocking colliders
-            var colliders = panelRoot.GetComponents<Collider>();
-            foreach (var collider in colliders)
-            {
-                Debug.LogWarning($"[MapTileInfoUI] Panel has collider: {collider.GetType().Name} - Enabled: {collider.enabled}");
-            }
-        }
-        
-        // Check button raycast targets
-        if (goToBattleButton != null)
-        {
-            var buttonImage = goToBattleButton.GetComponent<Image>();
-            if (buttonImage != null)
-            {
-                Debug.Log($"[MapTileInfoUI] Battle button Image - RaycastTarget: {buttonImage.raycastTarget}, Enabled: {buttonImage.enabled}");
-            }
-            
-            // Check button's parent objects for blocking
-            var parent = goToBattleButton.transform.parent;
-            while (parent != null)
-            {
-                var parentCanvasGroup = parent.GetComponent<CanvasGroup>();
-                if (parentCanvasGroup != null)
-                {
-                    Debug.Log($"[MapTileInfoUI] Battle button parent {parent.name} CanvasGroup - Interactable: {parentCanvasGroup.interactable}, BlocksRaycasts: {parentCanvasGroup.blocksRaycasts}");
-                }
-                parent = parent.parent;
-            }
-        }
-        
-        if (closeButton != null)
-        {
-            var buttonImage = closeButton.GetComponent<Image>();
-            if (buttonImage != null)
-            {
-                Debug.Log($"[MapTileInfoUI] Close button Image - RaycastTarget: {buttonImage.raycastTarget}, Enabled: {buttonImage.enabled}");
-            }
-        }
-    }
-
-    /// <summary>
-    /// Temporary debug method to diagnose button issues
-    /// </summary>
-    [ContextMenu("Debug Button Issues")]
-    public void DebugButtonIssues()
-    {
-        Debug.Log("=== BUTTON DEBUG DIAGNOSIS ===");
-        
-        // Check button references
-        Debug.Log($"goToBattleButton: {(goToBattleButton != null ? "FOUND" : "NULL")}");
-        Debug.Log($"closeButton: {(closeButton != null ? "FOUND" : "NULL")}");
-        
-        if (goToBattleButton != null)
-        {
-            Debug.Log($"Battle Button - Interactable: {goToBattleButton.interactable}");
-            Debug.Log($"Battle Button - Enabled: {goToBattleButton.enabled}");
-            var battleImage = goToBattleButton.GetComponent<Image>();
-            Debug.Log($"Battle Button Image - RaycastTarget: {(battleImage != null ? battleImage.raycastTarget.ToString() : "NO IMAGE")}");
-        }
-        
-        if (closeButton != null)
-        {
-            Debug.Log($"Close Button - Interactable: {closeButton.interactable}");
-            Debug.Log($"Close Button - Enabled: {closeButton.enabled}");
-            var closeImage = closeButton.GetComponent<Image>();
-            Debug.Log($"Close Button Image - RaycastTarget: {(closeImage != null ? closeImage.raycastTarget.ToString() : "NO IMAGE")}");
-        }
-        
-        // Check Canvas setup
-        var canvas = GetComponentInParent<Canvas>();
-        Debug.Log($"Parent Canvas: {(canvas != null ? canvas.name : "NONE")}");
-        if (canvas != null)
-        {
-            var raycaster = canvas.GetComponent<GraphicRaycaster>();
-            Debug.Log($"Canvas GraphicRaycaster: {(raycaster != null ? $"Enabled: {raycaster.enabled}" : "MISSING")}");
-        }
-        
-        // Check EventSystem
-        var eventSystem = FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>();
-        Debug.Log($"EventSystem: {(eventSystem != null ? $"Enabled: {eventSystem.enabled}" : "MISSING")}");
         
         Debug.Log("=== END DEBUG ===");
     }
-
+    
     /// <summary>
-    /// Check for overlapping UI elements that might block button clicks
+    /// Context menu option to force initialization
     /// </summary>
-    [ContextMenu("Check for Blocking Elements")]
-    public void CheckForBlockingElements()
+    [ContextMenu("Force Initialize")]
+    public void ForceInitializeFromContext()
     {
-        Debug.Log("=== CHECKING FOR BLOCKING ELEMENTS ===");
-        
-        if (goToBattleButton == null || closeButton == null)
-        {
-            Debug.LogError("Buttons are null - cannot check for blocking elements");
-            return;
-        }
-        
-        // Get button world positions
-        var battleButtonRect = goToBattleButton.GetComponent<RectTransform>();
-        var closeButtonRect = closeButton.GetComponent<RectTransform>();
-        
-        if (battleButtonRect != null)
-        {
-            Vector3[] battleCorners = new Vector3[4];
-            battleButtonRect.GetWorldCorners(battleCorners);
-            Debug.Log($"Battle Button World Bounds: {battleCorners[0]} to {battleCorners[2]}");
-        }
-        
-        if (closeButtonRect != null)
-        {
-            Vector3[] closeCorners = new Vector3[4];
-            closeButtonRect.GetWorldCorners(closeCorners);
-            Debug.Log($"Close Button World Bounds: {closeCorners[0]} to {closeCorners[2]}");
-        }
-        
-        // Check for any UI elements that might be overlapping
-        var allUIElements = FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.None);
-        int potentialBlockers = 0;
-        
-        foreach (var uiElement in allUIElements)
-        {
-            if (uiElement == null || uiElement == goToBattleButton.GetComponent<Image>() || 
-                uiElement == closeButton.GetComponent<Image>())
-                continue;
-                
-            if (uiElement.raycastTarget && uiElement.gameObject.activeInHierarchy)
-            {
-                var elementRect = uiElement.GetComponent<RectTransform>();
-                if (elementRect != null)
-                {
-                    Vector3[] elementCorners = new Vector3[4];
-                    elementRect.GetWorldCorners(elementCorners);
-                    
-                    // Simple overlap check
-                    if (IsElementOverButton(uiElement, goToBattleButton) || 
-                        IsElementOverButton(uiElement, closeButton))
-                    {
-                        Debug.LogWarning($"Potential blocking element: {uiElement.name} on {uiElement.gameObject.name}");
-                        potentialBlockers++;
-                    }
-                }
-            }
-        }
-        
-        Debug.Log($"Found {potentialBlockers} potentially blocking UI elements");
-        Debug.Log("=== END BLOCKING CHECK ===");
+        Debug.Log("[MapTileInfoUI] Force Initialize called from context menu");
+        ForceInitialize();
     }
-
+    
     /// <summary>
-    /// Test button click detection and add detailed logging
+    /// Context menu option to manually test button functionality
     /// </summary>
-    [ContextMenu("Test Button Click Detection")]
-    public void TestButtonClickDetection()
+    [ContextMenu("Test Buttons")]
+    public void TestButtons()
     {
-        Debug.Log("=== TESTING BUTTON CLICK DETECTION ===");
+        Debug.Log("[MapTileInfoUI] Testing buttons...");
         
         if (goToBattleButton != null)
         {
-            // Remove existing listeners and add new ones with logging
-            goToBattleButton.onClick.RemoveAllListeners();
-            goToBattleButton.onClick.AddListener(() => {
-                Debug.Log("🎯 BATTLE BUTTON CLICKED SUCCESSFULLY!");
-                OnGoToBattle();
-            });
-            Debug.Log("✅ Battle button click listener added with logging");
-        }
-        
-        if (closeButton != null)
-        {
-            // Remove existing listeners and add new ones with logging
-            closeButton.onClick.RemoveAllListeners();
-            closeButton.onClick.AddListener(() => {
-                Debug.Log("🎯 CLOSE BUTTON CLICKED SUCCESSFULLY!");
-                Hide();
-            });
-            Debug.Log("✅ Close button click listener added with logging");
-        }
-        
-        // Force UI update
-        Canvas.ForceUpdateCanvases();
-        
-        Debug.Log("=== BUTTON CLICK TESTING READY ===");
-        Debug.Log("Now try clicking the buttons in the Game view!");
-    }
-
-    /// <summary>
-    /// Add click event logging to existing buttons
-    /// </summary>
-    private void AddClickEventLogging()
-    {
-        if (goToBattleButton != null)
-        {
-            // Add a temporary click event to see if clicks are being detected
-            goToBattleButton.onClick.AddListener(() => {
-                Debug.Log("🎯 Battle button click event triggered!");
-            });
-        }
-        
-        if (closeButton != null)
-        {
-            // Add a temporary click event to see if clicks are being detected
-            closeButton.onClick.AddListener(() => {
-                Debug.Log("🎯 Close button click event triggered!");
-            });
-        }
-    }
-
-    /// <summary>
-    /// Test if any UI input is working at all
-    /// </summary>
-    [ContextMenu("Test Basic UI Input")]
-    public void TestBasicUIInput()
-    {
-        Debug.Log("=== TESTING BASIC UI INPUT ===");
-        
-        // Test if we can detect any input at all
-        Debug.Log("Testing basic input detection...");
-        
-        // Check if we're in play mode
-        if (!Application.isPlaying)
-        {
-            Debug.LogWarning("⚠️ This test only works in Play Mode!");
-            return;
-        }
-        
-        // Test if EventSystem is processing events
-        var eventSystem = FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>();
-        if (eventSystem != null)
-        {
-            Debug.Log($"✅ EventSystem found: {eventSystem.name}");
-            Debug.Log($"✅ EventSystem enabled: {eventSystem.enabled}");
-            
-            // Check for input modules
-            var inputModules = eventSystem.GetComponents<UnityEngine.EventSystems.BaseInputModule>();
-            Debug.Log($"✅ Input modules found: {inputModules.Length}");
-            
-            foreach (var module in inputModules)
-            {
-                Debug.Log($"   - {module.GetType().Name}: {module.enabled}");
-            }
+            Debug.Log($"[MapTileInfoUI] GoToBattle button found: {goToBattleButton.name}");
+            Debug.Log($"[MapTileInfoUI] GoToBattle button has {goToBattleButton.onClick.GetPersistentEventCount()} listeners");
         }
         else
         {
-            Debug.LogError("❌ No EventSystem found!");
+            Debug.LogError("[MapTileInfoUI] GoToBattle button is null!");
         }
         
-        // Test if our Canvas is receiving input
+        if (closeButton != null)
+        {
+            Debug.Log($"[MapTileInfoUI] Close button found: {closeButton.name}");
+            Debug.Log($"[MapTileInfoUI] Close button has {closeButton.onClick.GetPersistentEventCount()} listeners");
+        }
+        else
+        {
+            Debug.LogError("[MapTileInfoUI] Close button is null!");
+        }
+    }
+    
+    /// <summary>
+    /// Context menu option to test CanvasGroup setup
+    /// </summary>
+    [ContextMenu("Test CanvasGroup")]
+    public void TestCanvasGroup()
+    {
+        Debug.Log("[MapTileInfoUI] === TESTING CANVASGROUP ===");
+        
+        // Force setup CanvasGroup
+        SetupCanvasGroup();
+        
+        if (canvasGroup != null)
+        {
+            Debug.Log($"[MapTileInfoUI] CanvasGroup status:");
+            Debug.Log($"[MapTileInfoUI]   - blocksRaycasts: {canvasGroup.blocksRaycasts}");
+            Debug.Log($"[MapTileInfoUI]   - interactable: {canvasGroup.interactable}");
+            Debug.Log($"[MapTileInfoUI]   - alpha: {canvasGroup.alpha}");
+            Debug.Log($"[MapTileInfoUI]   - ignoreParentGroups: {canvasGroup.ignoreParentGroups}");
+        }
+        else
+        {
+            Debug.LogError("[MapTileInfoUI] CanvasGroup is still null after setup!");
+        }
+        
+        // Also check the Image component's raycast target
+        var image = GetComponent<Image>();
+        if (image != null)
+        {
+            Debug.Log($"[MapTileInfoUI] Image raycastTarget: {image.raycastTarget}");
+        }
+        
+        // Check Canvas hierarchy
         var canvas = GetComponentInParent<Canvas>();
         if (canvas != null)
         {
-            Debug.Log($"✅ Canvas found: {canvas.name}");
-            Debug.Log($"✅ Canvas enabled: {canvas.enabled}");
-            Debug.Log($"✅ Canvas renderMode: {canvas.renderMode}");
+            Debug.Log($"[MapTileInfoUI] Parent Canvas: {canvas.name}");
+            Debug.Log($"[MapTileInfoUI] Canvas enabled: {canvas.enabled}");
+            Debug.Log($"[MapTileInfoUI] Canvas sort order: {canvas.sortingOrder}");
+            Debug.Log($"[MapTileInfoUI] Canvas render mode: {canvas.renderMode}");
             
             var raycaster = canvas.GetComponent<GraphicRaycaster>();
             if (raycaster != null)
             {
-                Debug.Log($"✅ GraphicRaycaster enabled: {raycaster.enabled}");
-                Debug.Log($"✅ GraphicRaycaster blockingObjects: {raycaster.blockingObjects}");
+                Debug.Log($"[MapTileInfoUI] GraphicRaycaster enabled: {raycaster.enabled}");
             }
         }
         
-        // Test if buttons are actually clickable
-        if (goToBattleButton != null)
-        {
-            var buttonRect = goToBattleButton.GetComponent<RectTransform>();
-            if (buttonRect != null)
-            {
-                Debug.Log($"✅ Battle button RectTransform active: {buttonRect.gameObject.activeInHierarchy}");
-                Debug.Log($"✅ Battle button RectTransform size: {buttonRect.sizeDelta}");
-                Debug.Log($"✅ Battle button RectTransform position: {buttonRect.position}");
-            }
-        }
+        // Check if GameObject is active
+        Debug.Log($"[MapTileInfoUI] GameObject active: {gameObject.activeInHierarchy}");
+        Debug.Log($"[MapTileInfoUI] GameObject layer: {gameObject.layer}");
         
-        Debug.Log("=== BASIC UI INPUT TEST COMPLETE ===");
-        Debug.Log("If all checks pass but buttons still don't work, there's a deeper input system issue.");
-    }
-
-    /// <summary>
-    /// Monitor Canvas property changes to find what's resetting settings
-    /// </summary>
-    [ContextMenu("Monitor Canvas Changes")]
-    public void MonitorCanvasChanges()
-    {
-        Debug.Log("=== MONITORING CANVAS CHANGES ===");
-        
-        var canvas = GetComponentInParent<Canvas>();
-        if (canvas != null)
-        {
-            Debug.Log($"🔍 Monitoring Canvas: {canvas.name}");
-            
-            // Store current settings
-            var currentShaderChannels = canvas.additionalShaderChannels;
-            Debug.Log($"📝 Current shader channels: {currentShaderChannels}");
-            
-            // Start monitoring
-            StartCoroutine(MonitorCanvasCoroutine(canvas, currentShaderChannels));
-        }
-        else
-        {
-            Debug.LogError("❌ No Canvas found to monitor!");
-        }
-    }
-    
-    private System.Collections.IEnumerator MonitorCanvasCoroutine(Canvas canvas, AdditionalCanvasShaderChannels initialChannels)
-    {
-        Debug.Log("👀 Starting Canvas monitoring...");
-        
-        while (true)
-        {
-            yield return new WaitForSeconds(0.5f); // Check every 0.5 seconds
-            
-            var currentChannels = canvas.additionalShaderChannels;
-            if (currentChannels != initialChannels)
-            {
-                Debug.LogWarning($"🚨 CANVAS CHANGED! Shader channels changed from {initialChannels} to {currentChannels}");
-                Debug.LogWarning($"🚨 This happened at frame: {Time.frameCount}");
-                
-                // Try to fix it immediately
-                canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.None;
-                Debug.Log("🔧 Attempted to fix shader channels back to None");
-                
-                // Update our reference
-                initialChannels = canvas.additionalShaderChannels;
-            }
-        }
+        Debug.Log("[MapTileInfoUI] === END CANVASGROUP TEST ===");
     }
     
     /// <summary>
-    /// Force fix Canvas shader channels permanently
+    /// Context menu option to force refresh CanvasGroup
     /// </summary>
-    [ContextMenu("Force Fix Canvas Shader Channels")]
-    public void ForceFixCanvasShaderChannels()
+    [ContextMenu("Force Refresh CanvasGroup")]
+    public void ForceRefreshCanvasGroupFromContext()
     {
-        Debug.Log("=== FORCING CANVAS SHADER CHANNEL FIX ===");
+        Debug.Log("[MapTileInfoUI] Force Refresh CanvasGroup called from context menu");
+        ForceRefreshCanvasGroup();
+    }
+    
+    /// <summary>
+    /// Context menu option to debug UI layer and raycast issues
+    /// </summary>
+    [ContextMenu("Debug UI Layers")]
+    public void DebugUILayers()
+    {
+        Debug.Log("[MapTileInfoUI] === DEBUGGING UI LAYERS ===");
         
+        // Check all Canvases in the scene
+        var allCanvases = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+        Debug.Log($"[MapTileInfoUI] Found {allCanvases.Length} Canvases in scene:");
+        
+        foreach (var canvas in allCanvases)
+        {
+            if (canvas != null)
+            {
+                Debug.Log($"[MapTileInfoUI] Canvas: {canvas.name}");
+                Debug.Log($"[MapTileInfoUI]   - Enabled: {canvas.enabled}");
+                Debug.Log($"[MapTileInfoUI]   - Sort Order: {canvas.sortingOrder}");
+                Debug.Log($"[MapTileInfoUI]   - Render Mode: {canvas.renderMode}");
+                Debug.Log($"[MapTileInfoUI]   - Layer: {canvas.gameObject.layer}");
+                
+                var raycaster = canvas.GetComponent<GraphicRaycaster>();
+                if (raycaster != null)
+                {
+                    Debug.Log($"[MapTileInfoUI]   - GraphicRaycaster: {raycaster.enabled}");
+                }
+                
+                // Check if this Canvas contains our panel
+                if (canvas.transform.IsChildOf(transform) || transform.IsChildOf(canvas.transform))
+                {
+                    Debug.Log($"[MapTileInfoUI]   - *** CONTAINS OR IS CONTAINED BY OUR PANEL ***");
+                }
+            }
+        }
+        
+        // Check our panel's position in the hierarchy
+        Debug.Log($"[MapTileInfoUI] Panel hierarchy:");
+        var current = transform;
+        int depth = 0;
+        while (current != null && depth < 10)
+        {
+            Debug.Log($"[MapTileInfoUI]   Level {depth}: {current.name} (Layer: {current.gameObject.layer})");
+            current = current.parent;
+            depth++;
+        }
+        
+        // Check for any UI elements that might be blocking raycasts
+        var allUIElements = FindObjectsByType<Graphic>(FindObjectsSortMode.None);
+        var blockingElements = allUIElements.Where(g => g != null && g.raycastTarget && g.gameObject.activeInHierarchy).Take(20);
+        
+        Debug.Log($"[MapTileInfoUI] Found {blockingElements.Count()} active UI elements with raycastTarget=true:");
+        foreach (var element in blockingElements)
+        {
+            if (element != null)
+            {
+                var canvas = element.GetComponentInParent<Canvas>();
+                var canvasName = canvas != null ? canvas.name : "No Canvas";
+                Debug.Log($"[MapTileInfoUI]   - {element.name} on Canvas: {canvasName}, Layer: {element.gameObject.layer}");
+            }
+        }
+        
+        Debug.Log("[MapTileInfoUI] === END UI LAYERS DEBUG ===");
+    }
+    
+    /// <summary>
+    /// Context menu option to fix panel positioning and rendering issues
+    /// </summary>
+    [ContextMenu("Fix Panel Positioning")]
+    public void FixPanelPositioning()
+    {
+        Debug.Log("[MapTileInfoUI] === FIXING PANEL POSITIONING ===");
+        
+        // Ensure the panel is properly positioned
+        var rectTransform = GetComponent<RectTransform>();
+        if (rectTransform != null)
+        {
+            // Set to center of screen
+            rectTransform.anchoredPosition = Vector2.zero;
+            rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            
+            Debug.Log("[MapTileInfoUI] Fixed RectTransform positioning");
+        }
+        
+        // Ensure the panel is on top by setting a very high sort order
         var canvas = GetComponentInParent<Canvas>();
         if (canvas != null)
         {
-            // Force set to None
-            canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.None;
-            Debug.Log("✅ Set Canvas shader channels to None");
+            // Set a very high sort order to ensure it renders on top of everything
+            canvas.sortingOrder = 999;
+            Debug.Log($"[MapTileInfoUI] Set Canvas sort order to: {canvas.sortingOrder}");
             
-            // Force update
-            Canvas.ForceUpdateCanvases();
-            Debug.Log("✅ Forced Canvas update");
-            
-            // Verify the change
-            var currentChannels = canvas.additionalShaderChannels;
-            Debug.Log($"✅ Current shader channels: {currentChannels}");
-            
-            if (currentChannels == AdditionalCanvasShaderChannels.None)
+            // Also ensure the Canvas renders in the correct order
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        }
+        
+        // Force refresh the CanvasGroup
+        ForceRefreshCanvasGroup();
+        
+        // Ensure the panel is active and visible
+        if (panelRoot != null)
+        {
+            panelRoot.SetActive(false);
+            panelRoot.SetActive(true);
+            Debug.Log("[MapTileInfoUI] Forced panel refresh");
+        }
+        
+        Debug.Log("[MapTileInfoUI] === END PANEL POSITIONING FIX ===");
+    }
+    
+    /// <summary>
+    /// Context menu option to fix Canvas rendering order conflicts
+    /// </summary>
+    [ContextMenu("Fix Canvas Rendering Order")]
+    public void FixCanvasRenderingOrder()
+    {
+        Debug.Log("[MapTileInfoUI] === FIXING CANVAS RENDERING ORDER ===");
+        
+        // Get all Canvases and fix their sort orders
+        var allCanvases = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+        
+        foreach (var canvas in allCanvases)
+        {
+            if (canvas != null)
             {
-                Debug.Log("🎉 Canvas shader channels successfully fixed!");
+                string canvasName = canvas.name;
+                
+                if (canvasName == "MapCanvas")
+                {
+                    // MapCanvas should be behind everything
+                    canvas.sortingOrder = 0;
+                    Debug.Log($"[MapTileInfoUI] Set {canvasName} sort order to: {canvas.sortingOrder}");
+                }
+                else if (canvasName == "Main")
+                {
+                    // Main Canvas (containing our panel) should be on top
+                    canvas.sortingOrder = 1000;
+                    Debug.Log($"[MapTileInfoUI] Set {canvasName} sort order to: {canvas.sortingOrder}");
+                }
+                else
+                {
+                    // Other Canvases should be in between
+                    canvas.sortingOrder = 500;
+                    Debug.Log($"[MapTileInfoUI] Set {canvasName} sort order to: {canvas.sortingOrder}");
+                }
+                
+                // Ensure all Canvases use ScreenSpaceOverlay for consistent rendering
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            }
+        }
+        
+        // Force Unity to update the rendering system
+        Canvas.ForceUpdateCanvases();
+        
+        // Force refresh our panel
+        ForceRefreshCanvasGroup();
+        
+        Debug.Log("[MapTileInfoUI] === END CANVAS RENDERING ORDER FIX ===");
+    }
+    
+    /// <summary>
+    /// Context menu option to check and fix EventSystem issues
+    /// </summary>
+    [ContextMenu("Check EventSystem")]
+    public void CheckEventSystem()
+    {
+        Debug.Log("[MapTileInfoUI] === CHECKING EVENT SYSTEM ===");
+        
+        // Check for EventSystem
+        var eventSystem = FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>();
+        if (eventSystem != null)
+        {
+            Debug.Log($"[MapTileInfoUI] Found EventSystem: {eventSystem.name}");
+            Debug.Log($"[MapTileInfoUI] EventSystem enabled: {eventSystem.enabled}");
+            Debug.Log($"[MapTileInfoUI] EventSystem active: {eventSystem.gameObject.activeInHierarchy}");
+            
+            // Check if it has a StandaloneInputModule
+            var inputModule = eventSystem.GetComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+            if (inputModule != null)
+            {
+                Debug.Log($"[MapTileInfoUI] StandaloneInputModule enabled: {inputModule.enabled}");
             }
             else
             {
-                Debug.LogError("❌ Failed to fix Canvas shader channels!");
+                Debug.LogWarning("[MapTileInfoUI] EventSystem missing StandaloneInputModule!");
             }
         }
         else
         {
-            Debug.LogError("❌ No Canvas found!");
+            Debug.LogError("[MapTileInfoUI] No EventSystem found in scene!");
         }
+        
+        // Check if our buttons have proper navigation
+        if (goToBattleButton != null)
+        {
+            var navigation = goToBattleButton.navigation;
+            Debug.Log($"[MapTileInfoUI] GoToBattle button navigation mode: {navigation.mode}");
+        }
+        
+        if (closeButton != null)
+        {
+            var navigation = closeButton.navigation;
+            Debug.Log($"[MapTileInfoUI] Close button navigation mode: {navigation.mode}");
+        }
+        
+        // Check if there are any other input modules that might conflict
+        var allInputModules = FindObjectsByType<UnityEngine.EventSystems.BaseInputModule>(FindObjectsSortMode.None);
+        Debug.Log($"[MapTileInfoUI] Found {allInputModules.Length} input modules:");
+        foreach (var module in allInputModules)
+        {
+            if (module != null)
+            {
+                Debug.Log($"[MapTileInfoUI]   - {module.GetType().Name} on {module.name}, enabled: {module.enabled}");
+            }
+        }
+        
+        Debug.Log("[MapTileInfoUI] === END EVENT SYSTEM CHECK ===");
+    }
+    
+    /// <summary>
+    /// Context menu option to manually show the panel for testing
+    /// </summary>
+    [ContextMenu("Show Panel Test")]
+    public void ShowPanelTest()
+    {
+        Debug.Log("[MapTileInfoUI] Manually showing panel for testing...");
+        
+        // Force initialization first
+        if (titleText == null || goToBattleButton == null)
+        {
+            Debug.Log("[MapTileInfoUI] Components not initialized, forcing initialization...");
+            AutoWireChildrenIfMissing();
+        }
+        
+        // Show the panel with test data
+        ApplyAndShow("Test Tile", "This is a test tile for debugging", 3);
+    }
+    
+    /// <summary>
+    /// Context menu option to manually hide the panel for testing
+    /// </summary>
+    [ContextMenu("Hide Panel Test")]
+    public void HidePanelTest()
+    {
+        Debug.Log("[MapTileInfoUI] Manually hiding panel for testing...");
+        Hide();
+    }
+    
+    /// <summary>
+    /// Context menu option to check for conflicting scripts
+    /// </summary>
+    [ContextMenu("Check for Conflicts")]
+    public void CheckForConflicts()
+    {
+        Debug.Log("[MapTileInfoUI] === CHECKING FOR CONFLICTS ===");
+        
+        // Check if there are other scripts on the same GameObject
+        var allComponents = GetComponents<MonoBehaviour>();
+        Debug.Log($"[MapTileInfoUI] Found {allComponents.Length} MonoBehaviour components on {name}:");
+        foreach (var comp in allComponents)
+        {
+            if (comp != null)
+            {
+                Debug.Log($"[MapTileInfoUI]   - {comp.GetType().Name} (enabled: {comp.enabled})");
+            }
+        }
+        
+        // Check CanvasGroup status
+        if (canvasGroup != null)
+        {
+            Debug.Log($"[MapTileInfoUI] CanvasGroup: blocksRaycasts={canvasGroup.blocksRaycasts}, interactable={canvasGroup.interactable}, alpha={canvasGroup.alpha}");
+        }
+        else
+        {
+            Debug.LogWarning("[MapTileInfoUI] CanvasGroup is null!");
+        }
+        
+        // Check if there are other scripts on the buttons
+        if (goToBattleButton != null)
+        {
+            var buttonComponents = goToBattleButton.GetComponents<MonoBehaviour>();
+            Debug.Log($"[MapTileInfoUI] GoToBattle button has {buttonComponents.Length} MonoBehaviour components:");
+            foreach (var comp in buttonComponents)
+            {
+                if (comp != null)
+                {
+                    Debug.Log($"[MapTileInfoUI]   - {comp.GetType().Name} (enabled: {comp.enabled})");
+                }
+            }
+        }
+        
+        if (closeButton != null)
+        {
+            var buttonComponents = closeButton.GetComponents<MonoBehaviour>();
+            Debug.Log($"[MapTileInfoUI] Close button has {buttonComponents.Length} MonoBehaviour components:");
+            foreach (var comp in buttonComponents)
+            {
+                if (comp != null)
+                {
+                    Debug.Log($"[MapTileInfoUI]   - {comp.GetType().Name} (enabled: {comp.enabled})");
+                }
+            }
+        }
+        
+        // Check for any scripts that might be managing UI
+        var allUIScripts = FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)
+            .Where(mb => mb != null && mb.GetType().Name.Contains("UI"))
+            .Take(10); // Limit to first 10 to avoid spam
+            
+        Debug.Log("[MapTileInfoUI] Found UI-related scripts in scene:");
+        foreach (var script in allUIScripts)
+        {
+            Debug.Log($"[MapTileInfoUI]   - {script.GetType().Name} on {script.name}");
+        }
+        
+        Debug.Log("[MapTileInfoUI] === END CONFLICT CHECK ===");
+    }
+    
+    /// <summary>
+    /// Context menu option to manually test button functionality
+    /// </summary>
+    [ContextMenu("Test Button Clicks")]
+    public void TestButtonClicks()
+    {
+        Debug.Log("[MapTileInfoUI] === TESTING BUTTON CLICKS ===");
+        
+        // Test GoToBattle button
+        if (goToBattleButton != null)
+        {
+            Debug.Log("[MapTileInfoUI] Testing GoToBattle button click...");
+            try
+            {
+                goToBattleButton.onClick.Invoke();
+                Debug.Log("[MapTileInfoUI] GoToBattle button click successful");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[MapTileInfoUI] GoToBattle button click failed: {e.Message}");
+            }
+        }
+        else
+        {
+            Debug.LogError("[MapTileInfoUI] GoToBattle button is null!");
+        }
+        
+        // Test Close button
+        if (closeButton != null)
+        {
+            Debug.Log("[MapTileInfoUI] Testing Close button click...");
+            try
+            {
+                closeButton.onClick.Invoke();
+                Debug.Log("[MapTileInfoUI] Close button click successful");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[MapTileInfoUI] Close button click failed: {e.Message}");
+            }
+        }
+        else
+        {
+            Debug.LogError("[MapTileInfoUI] Close button is null!");
+        }
+        
+        Debug.Log("[MapTileInfoUI] === END BUTTON CLICK TEST ===");
     }
 }
 
