@@ -84,6 +84,15 @@ public class PlayerDeckManager : MonoBehaviour
             AddAvailableCard(card);
         }
     }
+    
+    /// <summary>
+    /// Clear all available cards
+    /// </summary>
+    public void ClearAvailableCards()
+    {
+        allAvailableCards.Clear();
+        Debug.Log("[PlayerDeckManager] Cleared all available cards.");
+    }
 
     public void InitializeDeck()
     {
@@ -643,13 +652,59 @@ public class PlayerDeckManager : MonoBehaviour
     
     public void ResetToNewGame()
     {
+        Debug.Log("[PlayerDeckManager] Resetting to new game...");
+        
         // Clear all data
         currentDeck.Clear();
         currentHand.Clear();
         hasConfirmedStartingHand = false;
         
+        // Ensure we have available cards loaded
+        if (allAvailableCards == null || allAvailableCards.Count == 0)
+        {
+            Debug.Log("[PlayerDeckManager] No available cards found, attempting to load from CardSetupManager...");
+            LoadAvailableCardsFromSetup();
+        }
+        
         // Reinitialize with random starting cards
         InitializeStartingDeck();
+        
+        Debug.Log($"[PlayerDeckManager] Reset complete. Deck size: {currentDeck.Count}, Available cards: {allAvailableCards.Count}");
+    }
+    
+    /// <summary>
+    /// Load available cards from CardSetupManager if not already loaded
+    /// </summary>
+    private void LoadAvailableCardsFromSetup()
+    {
+        var cardSetupManager = FindFirstObjectByType<CardSetupManager>();
+        if (cardSetupManager != null)
+        {
+            // Try to get cards from the setup manager
+            var exampleCards = Resources.Load<ExampleCards>("ExampleCards");
+            if (exampleCards != null)
+            {
+                // Use reflection to get all card fields
+                var cardFields = typeof(ExampleCards).GetFields();
+                foreach (var field in cardFields)
+                {
+                    if (field.FieldType == typeof(CardSO))
+                    {
+                        CardSO card = (CardSO)field.GetValue(exampleCards);
+                        if (card != null && !allAvailableCards.Contains(card))
+                        {
+                            allAvailableCards.Add(card);
+                            Debug.Log($"[PlayerDeckManager] Added card: {card.cardName}");
+                        }
+                    }
+                }
+            }
+        }
+        
+        if (allAvailableCards.Count == 0)
+        {
+            Debug.LogWarning("[PlayerDeckManager] Still no available cards after setup attempt!");
+        }
     }
     
     private void InitializeStartingDeck()
@@ -660,21 +715,84 @@ public class PlayerDeckManager : MonoBehaviour
             return;
         }
         
-        // Create a random starting deck
-        List<CardSO> shuffledCards = new List<CardSO>(allAvailableCards);
+        Debug.Log($"[PlayerDeckManager] Creating starting deck from {allAvailableCards.Count} available cards...");
         
-        // Shuffle the cards
-        for (int i = shuffledCards.Count - 1; i > 0; i--)
+        // Clear existing deck
+        currentDeck.Clear();
+        
+        // Separate cards by type for balanced distribution
+        var attackCards = new List<CardSO>();
+        var defendCards = new List<CardSO>();
+        var otherCards = new List<CardSO>();
+        
+        foreach (var card in allAvailableCards)
         {
-            int randomIndex = Random.Range(0, i + 1);
-            CardSO temp = shuffledCards[i];
-            shuffledCards[i] = shuffledCards[randomIndex];
-            shuffledCards[randomIndex] = temp;
+            if (card == null) continue;
+            
+            // Categorize cards by their type or name
+            if (card.cardName.ToLower().Contains("attack") || card.cardName.ToLower().Contains("damage"))
+            {
+                attackCards.Add(card);
+            }
+            else if (card.cardName.ToLower().Contains("defend") || card.cardName.ToLower().Contains("block") || card.cardName.ToLower().Contains("shield"))
+            {
+                defendCards.Add(card);
+            }
+            else
+            {
+                otherCards.Add(card);
+            }
         }
         
-        // Take the first 'deckSize' cards
-        int cardsToTake = Mathf.Min(deckSize, shuffledCards.Count);
-        currentDeck = shuffledCards.GetRange(0, cardsToTake);
+        Debug.Log($"[PlayerDeckManager] Card distribution - Attack: {attackCards.Count}, Defend: {defendCards.Count}, Other: {otherCards.Count}");
+        
+        // Ensure we have enough attack cards (at least 40% of deck should be attack cards)
+        int minAttackCards = Mathf.Max(3, Mathf.RoundToInt(deckSize * 0.4f));
+        int minDefendCards = Mathf.Max(2, Mathf.RoundToInt(deckSize * 0.3f));
+        
+        // Add attack cards first
+        if (attackCards.Count > 0)
+        {
+            int attackCardsToAdd = Mathf.Min(minAttackCards, attackCards.Count);
+            var shuffledAttack = new List<CardSO>(attackCards);
+            ShuffleList(shuffledAttack);
+            currentDeck.AddRange(shuffledAttack.GetRange(0, attackCardsToAdd));
+            Debug.Log($"[PlayerDeckManager] Added {attackCardsToAdd} attack cards");
+        }
+        
+        // Add defend cards
+        if (defendCards.Count > 0)
+        {
+            int defendCardsToAdd = Mathf.Min(minDefendCards, defendCards.Count);
+            var shuffledDefend = new List<CardSO>(defendCards);
+            ShuffleList(shuffledDefend);
+            currentDeck.AddRange(shuffledDefend.GetRange(0, defendCardsToAdd));
+            Debug.Log($"[PlayerDeckManager] Added {defendCardsToAdd} defend cards");
+        }
+        
+        // Fill remaining slots with other cards
+        int remainingSlots = deckSize - currentDeck.Count;
+        if (remainingSlots > 0 && otherCards.Count > 0)
+        {
+            var shuffledOther = new List<CardSO>(otherCards);
+            ShuffleList(shuffledOther);
+            int otherCardsToAdd = Mathf.Min(remainingSlots, shuffledOther.Count);
+            currentDeck.AddRange(shuffledOther.GetRange(0, otherCardsToAdd));
+            Debug.Log($"[PlayerDeckManager] Added {otherCardsToAdd} other cards");
+        }
+        
+        // If we still don't have enough cards, duplicate some cards to reach deck size
+        while (currentDeck.Count < deckSize && allAvailableCards.Count > 0)
+        {
+            var randomCard = allAvailableCards[Random.Range(0, allAvailableCards.Count)];
+            if (randomCard != null)
+            {
+                currentDeck.Add(randomCard);
+            }
+        }
+        
+        // Shuffle the final deck
+        ShuffleList(currentDeck);
         
         // Ensure all cards have proper images
         foreach (var card in currentDeck)
@@ -683,6 +801,22 @@ public class PlayerDeckManager : MonoBehaviour
             {
                 CardImageManager.Instance.AssignCardImage(card);
             }
+        }
+        
+        Debug.Log($"[PlayerDeckManager] Starting deck created with {currentDeck.Count} cards");
+    }
+    
+    /// <summary>
+    /// Shuffle a list using Fisher-Yates algorithm
+    /// </summary>
+    private void ShuffleList<T>(List<T> list)
+    {
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int randomIndex = Random.Range(0, i + 1);
+            T temp = list[i];
+            list[i] = list[randomIndex];
+            list[randomIndex] = temp;
         }
     }
 } 

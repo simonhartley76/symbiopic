@@ -60,6 +60,15 @@ public class CardUIManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Reset to new game state
+    /// </summary>
+    public void ResetToNewGame()
+    {
+        // Clear any cached data or state
+        Debug.Log("[CardUIManager] Reset to new game completed.");
+    }
+    
     public CardUI CreateCardUI(CardSO cardData, Transform parent)
     {
         if (cardPrefab == null)

@@ -29,6 +29,7 @@ public class HomeBaseUI : MonoBehaviour
     
     private GameObject currentInsertionPoint;
     private CardUI draggedCard;
+    private Transform draggedCardOriginalContainer; // Track where the card originally came from
     
     [Header("Navigation")]
     [SerializeField] private Button exploreMapButton;
@@ -191,7 +192,7 @@ public class HomeBaseUI : MonoBehaviour
         {
             if (handCountText != null)
             {
-                handCountText.text = "Selected: 0/4"; // Option A: Reduced from 5
+                handCountText.text = "Selected: 0/5"; // Fixed: Changed from 4 to 5 to match starting hand requirement
             }
                 
             if (deckCountText != null)
@@ -435,15 +436,39 @@ public class HomeBaseUI : MonoBehaviour
         if (requirementText != null)
         {
             int selectedCount = selectedHand.Count;
-            int requiredCount = 4; // Option A: 4 cards
+            int requiredCount = 5; // Fixed: Changed from 4 to 5 to match ConfirmStartingHand
+            
+            Debug.Log($"[HomeBaseUI] UpdateRequirementText: selectedCount={selectedCount}, requiredCount={requiredCount}, hasConfirmedStartingHand={hasConfirmedStartingHand}");
+            Debug.Log($"[HomeBaseUI] selectedHand contents: {string.Join(", ", selectedHand.Select(c => c?.cardName ?? "null"))}");
             
             if (selectedCount < requiredCount)
             {
                 requirementText.text = $"Select your starting hand: {selectedCount}/{requiredCount}\nYou must choose {requiredCount} cards before exploring.";
+                
+                // Disable explore button if not enough cards
+                if (exploreMapButton != null)
+                {
+                    exploreMapButton.interactable = false;
+                    Debug.Log("[HomeBaseUI] Explore button disabled - not enough cards");
+                }
             }
             else
             {
                 requirementText.text = $"Starting hand ready! ({selectedCount}/{requiredCount})\nClick 'Confirm Starting Hand' to continue.";
+                
+                // Also check if explore button should be enabled
+                if (exploreMapButton != null && !hasConfirmedStartingHand)
+                {
+                    Debug.Log("[HomeBaseUI] 5 cards selected, checking explore button state");
+                    Debug.Log($"[HomeBaseUI] Explore button interactable: {exploreMapButton.interactable}");
+                    
+                    // Force enable the explore button if we have 5 cards
+                    if (selectedCount >= requiredCount)
+                    {
+                        exploreMapButton.interactable = true;
+                        Debug.Log("[HomeBaseUI] Explore button enabled automatically");
+                    }
+                }
             }
         }
     }
@@ -838,6 +863,7 @@ public class HomeBaseUI : MonoBehaviour
     private void HandleCardDragStarted(CardUI cardUI)
     {
         draggedCard = cardUI;
+        draggedCardOriginalContainer = cardUI.transform.parent;
         
         // Show both container highlights
         if (handContainerHighlight != null)
@@ -960,6 +986,12 @@ public class HomeBaseUI : MonoBehaviour
     
     private void HandleCardDragEnded(CardUI cardUI)
     {
+        Debug.Log($"[HomeBaseUI] HandleCardDragEnded called for {cardUI?.CardData?.cardName}");
+        
+        // Use the tracked original container from when drag started
+        Transform originalContainer = draggedCardOriginalContainer;
+        Debug.Log($"[HomeBaseUI] Card's original container (tracked): {originalContainer?.name}");
+        
         // Hide both container highlights
         if (handContainerHighlight != null)
         {
@@ -973,136 +1005,239 @@ public class HomeBaseUI : MonoBehaviour
         // Remove insertion point
         RemoveInsertionPoint();
         
+        // Debug: Log current mouse position and container states
+        Vector2 mousePosition = Input.mousePosition;
+        Debug.Log($"[HomeBaseUI] Mouse position: {mousePosition}");
+        Debug.Log($"[HomeBaseUI] Hand container: {handContainer != null}, Deck container: {deckContainer != null}");
+        
         // Try both detection methods for better reliability
         bool overHand = IsCardOverHandContainer(cardUI) || IsCardOverContainerAlternative(handContainer);
         bool overDeck = IsCardOverDeckContainer(cardUI) || IsCardOverContainerAlternative(deckContainer);
         
+        Debug.Log($"[HomeBaseUI] Detection results - overHand: {overHand}, overDeck: {overDeck}");
+        
+        // If both containers are detected, prioritize hand container (more common use case)
+        if (overHand && overDeck)
+        {
+            Debug.Log($"[HomeBaseUI] Both containers detected, prioritizing hand container");
+            overDeck = false;
+        }
+        
         if (overHand)
         {
+            Debug.Log($"[HomeBaseUI] Card detected over hand container, moving to hand");
             int insertIndex = GetInsertIndexFromMouse(handContainer, Input.mousePosition);
+            Debug.Log($"[HomeBaseUI] Insert index for hand: {insertIndex}");
             
-            // Check if card is already in hand (reordering within hand)
-            if (selectedHand.Contains(cardUI.CardData))
+            // Check if card GameObject is already in hand container (reordering within hand)
+            if (cardUI.transform.parent == handContainer)
             {
+                Debug.Log($"[HomeBaseUI] Reordering card within hand");
                 ReorderCardInHand(cardUI.CardData, insertIndex);
             }
             else
             {
+                Debug.Log($"[HomeBaseUI] Moving card from deck to hand");
                 MoveCardToHand(cardUI.CardData, insertIndex);
             }
         }
         // Check if the card was dropped over the deck container (hand to deck)
         else if (overDeck)
         {
+            Debug.Log($"[HomeBaseUI] Card detected over deck container, moving to deck");
             int insertIndex = GetInsertIndexFromMouse(deckContainer, Input.mousePosition);
+            Debug.Log($"[HomeBaseUI] Insert index for deck: {insertIndex}");
             
-            // Check if card is already in deck (reordering within deck)
-            if (currentDeck.Contains(cardUI.CardData))
+            // Check if card GameObject is already in deck container (reordering within deck)
+            if (cardUI.transform.parent == deckContainer)
             {
+                Debug.Log($"[HomeBaseUI] Reordering card within deck");
                 ReorderCardInDeck(cardUI.CardData, insertIndex);
             }
             else
             {
+                Debug.Log($"[HomeBaseUI] Moving card from hand to deck");
                 MoveCardToDeck(cardUI.CardData, insertIndex);
             }
         }
         else
         {
+            Debug.Log($"[HomeBaseUI] Card not over any container, returning to original");
             // Return card to its original container if dropped outside
-            ReturnCardToOriginalContainer(cardUI);
+            ReturnCardToOriginalContainer(cardUI, originalContainer);
         }
         
         // Clear selection after drag
         ClearAllCardSelections();
         selectedCard = null;
         draggedCard = null;
+        draggedCardOriginalContainer = null; // Clear the tracked container
         HideInsertionIndicator();
+        
+        Debug.Log($"[HomeBaseUI] HandleCardDragEnded completed for {cardUI?.CardData?.cardName}");
     }
     
-    private void ReturnCardToOriginalContainer(CardUI cardUI)
+    private void ReturnCardToOriginalContainer(CardUI cardUI, Transform originalContainer)
     {
         if (cardUI == null) return;
         
-        // Determine which container the card originally came from
-        if (selectedHand.Contains(cardUI.CardData))
-        {
-            // Card was from hand, return to hand
-            MoveCardGameObjectToContainer(cardUI.CardData, deckContainer, handContainer, 0);
-        }
-        else if (currentDeck.Contains(cardUI.CardData))
-        {
-            // Card was from deck, return to deck
-            MoveCardGameObjectToContainer(cardUI.CardData, handContainer, deckContainer, 0);
-        }
+        Debug.Log($"[HomeBaseUI] ReturnCardToOriginalContainer called for {cardUI.CardData?.cardName} to {originalContainer?.name}");
         
-        // Refresh the layout
-        ReorderCardsInContainer(handContainer, "Hand");
-        ReorderCardsInContainer(deckContainer, "Deck");
+        // If the card is not in its original container, move it back
+        if (cardUI.transform.parent != originalContainer)
+        {
+            Debug.Log($"[HomeBaseUI] Moving card back to original container: {originalContainer?.name}");
+            
+            // Determine the insert index (usually at the end)
+            int insertIndex = originalContainer != null ? originalContainer.childCount : 0;
+            
+            // Move the GameObject back to the original container
+            if (originalContainer != null)
+            {
+                cardUI.transform.SetParent(originalContainer, false);
+                cardUI.transform.SetSiblingIndex(insertIndex);
+                
+                // Reorder the container to ensure proper layout
+                if (originalContainer == handContainer)
+                {
+                    ReorderCardsInContainer(handContainer, "Hand");
+                }
+                else if (originalContainer == deckContainer)
+                {
+                    ReorderCardsInContainer(deckContainer, "Deck");
+                }
+                
+                Debug.Log($"[HomeBaseUI] Card successfully returned to {originalContainer.name}");
+            }
+            else
+            {
+                Debug.LogWarning($"[HomeBaseUI] Original container is null, cannot return card");
+            }
+        }
+        else
+        {
+            Debug.Log($"[HomeBaseUI] Card is already in original container, just reordering");
+            // Card is already in the right place, just reorder it
+            if (originalContainer == handContainer)
+            {
+                ReorderCardsInContainer(handContainer, "Hand");
+            }
+            else if (originalContainer == deckContainer)
+            {
+                ReorderCardsInContainer(deckContainer, "Deck");
+            }
+        }
     }
     
     private bool IsCardOverHandContainer(CardUI cardUI)
     {
-        if (handContainer == null) return false;
+        if (handContainer == null) 
+        {
+            Debug.LogWarning("[HomeBaseUI] IsCardOverHandContainer: handContainer is null");
+            return false;
+        }
         
         // Get the hand container's rect transform
         RectTransform handRect = handContainer.GetComponent<RectTransform>();
-        if (handRect == null) return false;
+        if (handRect == null) 
+        {
+            Debug.LogWarning("[HomeBaseUI] IsCardOverHandContainer: handRect is null");
+            return false;
+        }
         
         // Use the current mouse position instead of the card's position
         Vector2 mousePosition = Input.mousePosition;
+        Debug.Log($"[HomeBaseUI] IsCardOverHandContainer: Mouse position: {mousePosition}");
         
         // Convert screen position to local position in hand container
         Vector2 localPoint;
         if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(handRect, mousePosition, null, out localPoint))
         {
+            Debug.LogWarning("[HomeBaseUI] IsCardOverHandContainer: Failed to convert screen point to local point");
             return false;
         }
         
+        Debug.Log($"[HomeBaseUI] IsCardOverHandContainer: Local point: {localPoint}");
+        Debug.Log($"[HomeBaseUI] IsCardOverHandContainer: Hand rect bounds: {handRect.rect}");
+        
         // Check if the point is within the hand container bounds
         bool isOver = handRect.rect.Contains(localPoint);
+        Debug.Log($"[HomeBaseUI] IsCardOverHandContainer: Result: {isOver}");
         return isOver;
     }
     
     private bool IsCardOverDeckContainer(CardUI cardUI)
     {
-        if (deckContainer == null) return false;
+        if (deckContainer == null) 
+        {
+            Debug.LogWarning("[HomeBaseUI] IsCardOverDeckContainer: deckContainer is null");
+            return false;
+        }
         
         // Get the deck container's rect transform
         RectTransform deckRect = deckContainer.GetComponent<RectTransform>();
-        if (deckRect == null) return false;
+        if (deckRect == null) 
+        {
+            Debug.LogWarning("[HomeBaseUI] IsCardOverDeckContainer: deckRect is null");
+            return false;
+        }
         
         // Use the current mouse position instead of the card's position
         Vector2 mousePosition = Input.mousePosition;
+        Debug.Log($"[HomeBaseUI] IsCardOverDeckContainer: Mouse position: {mousePosition}");
         
         // Convert screen position to local position in deck container
         Vector2 localPoint;
         if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(deckRect, mousePosition, null, out localPoint))
         {
+            Debug.LogWarning("[HomeBaseUI] IsCardOverDeckContainer: Failed to convert screen point to local point");
             return false;
         }
         
+        Debug.Log($"[HomeBaseUI] IsCardOverDeckContainer: Local point: {localPoint}");
+        Debug.Log($"[HomeBaseUI] IsCardOverDeckContainer: Deck rect bounds: {deckRect.rect}");
+        
         // Check if the point is within the deck container bounds
         bool isOver = deckRect.rect.Contains(localPoint);
+        Debug.Log($"[HomeBaseUI] IsCardOverDeckContainer: Result: {isOver}");
         return isOver;
     }
     
     // Alternative method using RectTransformUtility.RectangleContainsScreenPoint for more reliable detection
     private bool IsCardOverContainerAlternative(Transform container)
     {
-        if (container == null) return false;
+        if (container == null) 
+        {
+            Debug.LogWarning("[HomeBaseUI] IsCardOverContainerAlternative: container is null");
+            return false;
+        }
         
         RectTransform containerRect = container.GetComponent<RectTransform>();
-        if (containerRect == null) return false;
+        if (containerRect == null) 
+        {
+            Debug.LogWarning("[HomeBaseUI] IsCardOverContainerAlternative: containerRect is null");
+            return false;
+        }
         
         Vector2 mousePosition = Input.mousePosition;
+        Debug.Log($"[HomeBaseUI] IsCardOverContainerAlternative: Mouse position: {mousePosition}");
+        Debug.Log($"[HomeBaseUI] IsCardOverContainerAlternative: Container: {container.name}");
+        
         bool isOver = RectTransformUtility.RectangleContainsScreenPoint(containerRect, mousePosition);
+        Debug.Log($"[HomeBaseUI] IsCardOverContainerAlternative: Result: {isOver}");
         
         return isOver;
     }
     
     private void MoveCardToHand(CardSO card, int insertIndex)
     {
-        if (card == null) return;
+        Debug.Log($"[HomeBaseUI] MoveCardToHand called for {card?.cardName} at index {insertIndex}");
+        
+        if (card == null) 
+        {
+            Debug.LogWarning("[HomeBaseUI] MoveCardToHand: card is null");
+            return;
+        }
         
         // Validate insert index and ensure it's within bounds
         if (insertIndex < 0)
@@ -1119,12 +1254,16 @@ public class HomeBaseUI : MonoBehaviour
             insertIndex = currentHandSize;
         }
         
+        Debug.Log($"[HomeBaseUI] Current deck count: {currentDeck.Count}");
+        Debug.Log($"[HomeBaseUI] Current hand count: {selectedHand.Count}");
+        
         // Check if card is in deck (either currentDeck or PlayerDeckManager's deck)
         bool cardInDeck = currentDeck.Contains(card);
         if (!cardInDeck && PlayerDeckManager.Instance != null)
         {
             var managerDeck = PlayerDeckManager.Instance.GetCurrentDeck();
             cardInDeck = managerDeck.Contains(card);
+            Debug.Log($"[HomeBaseUI] Card found in PlayerDeckManager deck: {cardInDeck}");
         }
         
         if (!cardInDeck) 
@@ -1132,6 +1271,8 @@ public class HomeBaseUI : MonoBehaviour
             Debug.LogWarning($"[HomeBaseUI] Card {card.cardName} not found in deck, cannot move to hand");
             return;
         }
+        
+        Debug.Log($"[HomeBaseUI] Removing card from deck and adding to hand");
         
         // Remove from deck and add to hand at specific position
         currentDeck.Remove(card);
@@ -1146,6 +1287,7 @@ public class HomeBaseUI : MonoBehaviour
             // Ensure insert index is within bounds
             insertIndex = Mathf.Clamp(insertIndex, 0, selectedHand.Count);
             selectedHand.Insert(insertIndex, card);
+            Debug.Log($"[HomeBaseUI] Added card to selectedHand at index {insertIndex}");
         }
         else
         {
@@ -1153,20 +1295,63 @@ public class HomeBaseUI : MonoBehaviour
             selectedHand.Remove(card);
             insertIndex = Mathf.Clamp(insertIndex, 0, selectedHand.Count);
             selectedHand.Insert(insertIndex, card);
+            Debug.Log($"[HomeBaseUI] Reordered card in selectedHand to index {insertIndex}");
         }
+        
+        Debug.Log($"[HomeBaseUI] Moving GameObject to hand container");
         
         // Move the GameObject
         MoveCardGameObjectToContainer(card, deckContainer, handContainer, insertIndex);
+        
+        // Verify the card was actually moved by finding it in the hand container
+        CardUI movedCardUI = FindCardUIInContainer(card, handContainer);
+        if (movedCardUI != null)
+        {
+            Debug.Log($"[HomeBaseUI] Card GameObject parent after move: {movedCardUI.transform.parent?.name}");
+            Debug.Log($"[HomeBaseUI] Card GameObject sibling index after move: {movedCardUI.transform.GetSiblingIndex()}");
+            Debug.Log($"[HomeBaseUI] Card GameObject position after move: {movedCardUI.transform.localPosition}");
+        }
+        else
+        {
+            Debug.LogWarning($"[HomeBaseUI] Could not find moved card in hand container for verification");
+        }
+        
+        // Also verify the card is no longer in the deck container
+        CardUI deckCardUI = FindCardUIInContainer(card, deckContainer);
+        if (deckCardUI != null)
+        {
+            Debug.LogWarning($"[HomeBaseUI] Card is still found in deck container after move attempt!");
+        }
+        else
+        {
+            Debug.Log($"[HomeBaseUI] Card successfully removed from deck container");
+        }
         
         // Update counts
         UpdateDeckCount();
         UpdateHandCount();
         
+        Debug.Log($"[HomeBaseUI] MoveCardToHand completed. New deck count: {currentDeck.Count}, New hand count: {selectedHand.Count}");
+        
         // Update requirement text if starting hand panel is active
         if (startingHandRequirementPanel != null && startingHandRequirementPanel.activeInHierarchy)
         {
             UpdateRequirementText();
+            
+            // Automatically enable explore button if 5 cards are selected
+            if (selectedHand.Count == 5 && !hasConfirmedStartingHand)
+            {
+                Debug.Log("[HomeBaseUI] 5 cards selected, automatically enabling explore button");
+                if (exploreMapButton != null)
+                {
+                    exploreMapButton.interactable = true;
+                    Debug.Log("[HomeBaseUI] Explore button enabled automatically");
+                }
+            }
         }
+        
+        // Check and fix any card count discrepancies
+        CheckAndFixCardCount();
     }
     
     private void MoveCardToDeck(CardSO card, int insertIndex)
@@ -1223,12 +1408,32 @@ public class HomeBaseUI : MonoBehaviour
         if (startingHandRequirementPanel != null && startingHandRequirementPanel.activeInHierarchy)
         {
             UpdateRequirementText();
+            
+            // Automatically enable explore button if 5 cards are selected
+            if (selectedHand.Count == 5 && !hasConfirmedStartingHand)
+            {
+                Debug.Log("[HomeBaseUI] 5 cards selected, automatically enabling explore button");
+                if (exploreMapButton != null)
+                {
+                    exploreMapButton.interactable = true;
+                    Debug.Log("[HomeBaseUI] Explore button enabled automatically");
+                }
+            }
         }
+        
+        // Check and fix any card count discrepancies
+        CheckAndFixCardCount();
     }
     
     private void MoveCardGameObjectToContainer(CardSO card, Transform fromContainer, Transform toContainer, int insertIndex)
     {
-        if (card == null || fromContainer == null || toContainer == null) return;
+        Debug.Log($"[HomeBaseUI] MoveCardGameObjectToContainer called for {card?.cardName} from {fromContainer?.name} to {toContainer?.name} at index {insertIndex}");
+        
+        if (card == null || fromContainer == null || toContainer == null) 
+        {
+            Debug.LogWarning($"[HomeBaseUI] MoveCardGameObjectToContainer: Invalid parameters - card: {card != null}, fromContainer: {fromContainer != null}, toContainer: {toContainer != null}");
+            return;
+        }
         
         // Validate insert index
         if (insertIndex < 0)
@@ -1237,27 +1442,45 @@ public class HomeBaseUI : MonoBehaviour
             insertIndex = 0;
         }
         
+        Debug.Log($"[HomeBaseUI] Searching for CardUI in fromContainer {fromContainer.name}");
         CardUI[] cardUIs = fromContainer.GetComponentsInChildren<CardUI>();
+        Debug.Log($"[HomeBaseUI] Found {cardUIs.Length} CardUI components in fromContainer");
+        
         foreach (var cardUI in cardUIs)
         {
+            Debug.Log($"[HomeBaseUI] Checking CardUI: {cardUI?.CardData?.cardName} against target: {card?.cardName}");
             if (cardUI.CardData == card)
             {
+                Debug.Log($"[HomeBaseUI] Found matching CardUI, moving GameObject");
+                
+                // Store original parent for debugging
+                Transform originalParent = cardUI.transform.parent;
+                Debug.Log($"[HomeBaseUI] Original parent: {originalParent?.name}");
+                
                 cardUI.transform.SetParent(toContainer, false);
+                Debug.Log($"[HomeBaseUI] GameObject parent changed to: {cardUI.transform.parent?.name}");
                 
                 // Ensure insert index is within bounds
                 insertIndex = Mathf.Clamp(insertIndex, 0, toContainer.childCount);
+                Debug.Log($"[HomeBaseUI] Setting sibling index to: {insertIndex}");
                 cardUI.transform.SetSiblingIndex(insertIndex);
+                
+                Debug.Log($"[HomeBaseUI] GameObject moved successfully");
                 
                 // After moving the card, reorder all cards in the target container
                 ReorderCardsInContainer(toContainer, toContainer == handContainer ? "Hand" : "Deck");
                 return;
             }
         }
+        
+        Debug.LogWarning($"[HomeBaseUI] No CardUI found for card {card?.cardName} in fromContainer {fromContainer?.name}");
     }
     
     private void ReorderCardInHand(CardSO card, int newIndex)
     {
         if (card == null) return;
+        
+        Debug.Log($"[HomeBaseUI] ReorderCardInHand called for {card?.cardName} to index {newIndex}");
         
         // Validate new index
         if (newIndex < 0)
@@ -1268,23 +1491,32 @@ public class HomeBaseUI : MonoBehaviour
         
         // Remove from current position and insert at new position
         int oldIndex = selectedHand.IndexOf(card);
+        Debug.Log($"[HomeBaseUI] Card found in selectedHand at index {oldIndex}");
+        
         selectedHand.Remove(card);
         newIndex = Mathf.Clamp(newIndex, 0, selectedHand.Count);
         selectedHand.Insert(newIndex, card);
+        
+        Debug.Log($"[HomeBaseUI] Card moved in selectedHand from index {oldIndex} to {newIndex}");
         
         // Update PlayerDeckManager
         if (PlayerDeckManager.Instance != null)
         {
             PlayerDeckManager.Instance.SetCurrentHand(selectedHand);
+            Debug.Log($"[HomeBaseUI] Updated PlayerDeckManager with new hand order");
         }
         
         // Move the GameObject to the new position
         CardUI[] cardUIs = handContainer.GetComponentsInChildren<CardUI>();
+        Debug.Log($"[HomeBaseUI] Found {cardUIs.Length} CardUI components in hand container");
+        
         foreach (var cardUI in cardUIs)
         {
             if (cardUI.CardData == card)
             {
+                Debug.Log($"[HomeBaseUI] Found matching CardUI, setting sibling index to {newIndex}");
                 cardUI.transform.SetSiblingIndex(newIndex);
+                Debug.Log($"[HomeBaseUI] CardUI sibling index set to {cardUI.transform.GetSiblingIndex()}");
                 break;
             }
         }
@@ -1292,6 +1524,8 @@ public class HomeBaseUI : MonoBehaviour
         // Reorder all cards in the hand container to ensure proper layout
         ReorderCardsInContainer(handContainer, "Hand");
         UpdateHandCount();
+        
+        Debug.Log($"[HomeBaseUI] ReorderCardInHand completed for {card?.cardName}");
     }
     
     private void ReorderCardInDeck(CardSO card, int newIndex)
@@ -1358,11 +1592,11 @@ public class HomeBaseUI : MonoBehaviour
             {
                 List<CardSO> currentHand = PlayerDeckManager.Instance.GetCurrentHand();
                 int handCount = currentHand != null ? currentHand.Count : 0;
-                handCountText.text = $"Hand: {handCount}/4"; // Option A: Reduced from 5
+                handCountText.text = $"Hand: {handCount}/5"; // Fixed: Changed from 4 to 5 to match starting hand requirement
             }
             else
             {
-                handCountText.text = "Hand: 0/4"; // Option A: Reduced from 5
+                handCountText.text = "Hand: 0/5"; // Fixed: Changed from 4 to 5 to match starting hand requirement
                 Debug.LogWarning("[HomeBaseUI] PlayerDeckManager.Instance is null in UpdateHandCount");
             }
         }
@@ -1398,9 +1632,9 @@ public class HomeBaseUI : MonoBehaviour
     
     private void ConfirmHandSelection()
     {
-        if (selectedHand.Count != 4) // Option A: Reduced from 5
+        if (selectedHand.Count != 5) // Fixed: Changed from 4 to 5 to match starting hand requirement
         {
-            Debug.LogWarning("Must select exactly 4 cards for your hand!");
+            Debug.LogWarning("Must select exactly 5 cards for your hand!");
             return;
         }
         
@@ -1526,6 +1760,48 @@ public class HomeBaseUI : MonoBehaviour
         Debug.Log("[HomeBaseUI] Manually suggesting balanced hand...");
         SuggestBalancedHand();
         Debug.Log("[HomeBaseUI] Balanced hand suggestion complete!");
+    }
+    
+    [ContextMenu("Check and Fix Card Count")]
+    public void CheckAndFixCardCount()
+    {
+        Debug.Log("[HomeBaseUI] Checking and fixing card count discrepancy...");
+        
+        // Check the actual cards in the hand container
+        if (handContainer != null)
+        {
+            CardUI[] handCards = handContainer.GetComponentsInChildren<CardUI>();
+            Debug.Log($"[HomeBaseUI] Found {handCards.Length} CardUI components in hand container");
+            
+            // Update selectedHand to match what's actually in the container
+            selectedHand.Clear();
+            foreach (var cardUI in handCards)
+            {
+                if (cardUI != null && cardUI.CardData != null)
+                {
+                    selectedHand.Add(cardUI.CardData);
+                    Debug.Log($"[HomeBaseUI] Added {cardUI.CardData.cardName} to selectedHand");
+                }
+            }
+            
+            Debug.Log($"[HomeBaseUI] selectedHand count after fix: {selectedHand.Count}");
+            
+            // Update the UI
+            UpdateRequirementText();
+            UpdateHandCount();
+            
+            // Check if explore button should be enabled
+            if (selectedHand.Count >= 5 && !hasConfirmedStartingHand)
+            {
+                if (exploreMapButton != null)
+                {
+                    exploreMapButton.interactable = true;
+                    Debug.Log("[HomeBaseUI] Explore button enabled after card count fix");
+                }
+            }
+        }
+        
+        Debug.Log("[HomeBaseUI] Card count check and fix complete!");
     }
     
     private void TestDeck()

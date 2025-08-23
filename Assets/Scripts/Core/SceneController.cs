@@ -40,7 +40,35 @@ public class SceneController : MonoBehaviour
         if (isLoadingScene) return;
         
         Debug.Log("[SceneController] Starting new game...");
-        SaveSystem.ClearSaveData(); // Clear any existing save data
+        
+        // Clear all save data first
+        SaveSystem.ClearSaveData();
+        
+        // Reset all managers to their initial state
+        ResetAllManagersToNewGame();
+        
+        LoadScene(homeBaseSceneName);
+    }
+    
+    /// <summary>
+    /// Continue the last game (load saved progress)
+    /// </summary>
+    public void ContinueGame()
+    {
+        if (isLoadingScene) return;
+        
+        Debug.Log("[SceneController] Continuing last game...");
+        
+        // Try to load saved progress, but don't fail if none exists
+        try
+        {
+            SaveSystem.LoadProgress();
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"[SceneController] Error loading progress, starting fresh: {e.Message}");
+        }
+        
         LoadScene(homeBaseSceneName);
     }
     
@@ -186,5 +214,61 @@ public class SceneController : MonoBehaviour
     public string GetCurrentSceneName()
     {
         return SceneManager.GetActiveScene().name;
+    }
+
+    /// <summary>
+    /// Reset all managers to their initial state for a new game
+    /// </summary>
+    private void ResetAllManagersToNewGame()
+    {
+        Debug.Log("[SceneController] Resetting all managers to new game state...");
+        
+        // Reset PlayerDeckManager
+        if (PlayerDeckManager.Instance != null)
+        {
+            PlayerDeckManager.Instance.ResetToNewGame();
+        }
+        
+        // Reset EnergyManager
+        if (EnergyManager.Instance != null)
+        {
+            EnergyManager.Instance.ResetToNewGame();
+        }
+        
+        // Reset PlayerHealthManager
+        if (PlayerHealthManager.Instance != null)
+        {
+            PlayerHealthManager.Instance.ResetToNewGame();
+        }
+        
+        // Reset GameManager
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.StartChapter(1); // Start from chapter 1
+        }
+        
+        // Reset CardUIManager
+        if (CardUIManager.Instance != null)
+        {
+            CardUIManager.Instance.ResetToNewGame();
+        }
+        
+        // Reset CardSetupManager
+        var cardSetupManager = FindFirstObjectByType<CardSetupManager>();
+        if (cardSetupManager != null)
+        {
+            cardSetupManager.ResetToNewGame();
+        }
+        
+        // Clear conquered tiles
+        if (ConqueredTileManager.Instance != null)
+        {
+            ConqueredTileManager.Instance.ClearConqueredTiles();
+        }
+        
+        // Clear BattleContext
+        BattleContext.Clear();
+        
+        Debug.Log("[SceneController] All managers reset to new game state.");
     }
 } 

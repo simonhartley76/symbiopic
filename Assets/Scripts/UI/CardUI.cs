@@ -216,8 +216,17 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, 
     
     public void OnPointerUp(PointerEventData eventData)
     {
-        Debug.Log($"[CardUI] OnPointerUp called for {cardData?.cardName}");
-        // This can help with click detection
+        Debug.Log($"[CardUI] OnPointerUp called for {cardData?.cardName} - isDragging: {isDragging}");
+        
+        // If we're currently dragging, don't interfere with the drag operation
+        // The OnEndDrag will handle the drop logic
+        if (isDragging)
+        {
+            Debug.Log($"[CardUI] OnPointerUp called during drag, ignoring to avoid interference");
+            return;
+        }
+        
+        // This can help with click detection when not dragging
     }
     
     public void OnPointerEnter(PointerEventData eventData)

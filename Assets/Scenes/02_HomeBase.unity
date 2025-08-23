@@ -897,12 +897,14 @@ MonoBehaviour:
   createPlayerDeckManager: 1
   createCardUIManager: 1
   createCardSetupManager: 1
+  createPlayerHealthManager: 1
   sceneControllerPrefab: {fileID: 0}
   gameManagerPrefab: {fileID: 0}
   energyManagerPrefab: {fileID: 0}
   playerDeckManagerPrefab: {fileID: 0}
   cardUIManagerPrefab: {fileID: 0}
   cardSetupManagerPrefab: {fileID: 0}
+  playerHealthManagerPrefab: {fileID: 0}
 --- !u!4 &399037535
 Transform:
   m_ObjectHideFlags: 0

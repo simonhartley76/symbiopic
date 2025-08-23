@@ -64,8 +64,12 @@ public class CardSetupManager : MonoBehaviour
 
     private void Start()
     {
+        Debug.Log("[CardSetupManager] Start called...");
+        
         if (deckManager != null)
         {
+            Debug.Log("[CardSetupManager] Initializing deck...");
+            
             // Initialize the deck with the available cards
             deckManager.InitializeDeck();
             
@@ -73,6 +77,12 @@ public class CardSetupManager : MonoBehaviour
             var availableCards = deckManager.AllAvailableCards;
             var currentDeck = deckManager.GetCurrentDeck();
             var currentHand = deckManager.GetCurrentHand();
+            
+            Debug.Log($"[CardSetupManager] Deck initialization complete:");
+            Debug.Log($"  - Available cards: {availableCards?.Count ?? 0}");
+            Debug.Log($"  - Current deck: {currentDeck?.Count ?? 0}");
+            Debug.Log($"  - Current hand: {currentHand?.Count ?? 0}");
+            Debug.Log($"  - Is deck ready: {deckManager.IsDeckReady}");
         }
         else
         {
@@ -106,6 +116,15 @@ public class CardSetupManager : MonoBehaviour
                 }
             }
         }
+    }
+    
+    /// <summary>
+    /// Reset to new game state
+    /// </summary>
+    public void ResetToNewGame()
+    {
+        // Reset any setup state
+        Debug.Log("[CardSetupManager] Reset to new game completed.");
     }
     
     /// <summary>
