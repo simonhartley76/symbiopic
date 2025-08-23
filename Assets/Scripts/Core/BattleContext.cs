@@ -27,12 +27,16 @@ public static class BattleContext
     
     // NEW: Add tile energy cost that should be deducted from player health
     private static int tileEnergyCost = 0;
+    
+    // NEW: Add tile position for marking as conquered
+    private static Vector3Int tilePosition = Vector3Int.zero;
 
     public static void Clear()
     {
         pendingReward = new PendingReward { Type = RewardType.None, Name = string.Empty };
         selectedHand.Clear();
         tileEnergyCost = 0;
+        tilePosition = Vector3Int.zero;
     }
 
     // NEW: Store the selected hand
@@ -69,6 +73,19 @@ public static class BattleContext
     public static int GetTileEnergyCost()
     {
         return tileEnergyCost;
+    }
+    
+    // NEW: Set the tile position
+    public static void SetTilePosition(Vector3Int position)
+    {
+        tilePosition = position;
+        Debug.Log($"[BattleContext] Tile position set: {position}");
+    }
+    
+    // NEW: Get the tile position
+    public static Vector3Int GetTilePosition()
+    {
+        return tilePosition;
     }
 
     public static void SetCardReward(string cardName)

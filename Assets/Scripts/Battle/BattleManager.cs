@@ -63,11 +63,10 @@ public class BattleManager : MonoBehaviour
     private int pendingPlayerHealing = 0;
     private int pendingEnemyDamage = 0;
     
-    // NEW: Round-based card limiting system
+    // Round-based card limiting system
     [Header("Round Settings")]
     [SerializeField] private int maxCardsPerRound = 2; // Can only play 2 cards per round
     private int cardsPlayedThisRound = 0;
-    private List<CardSO> exhaustedCards = new List<CardSO>(); // Cards used this round
 
     void Start()
     {
@@ -172,15 +171,15 @@ public class BattleManager : MonoBehaviour
     }
     
     /// <summary>
-    /// Deduct the tile energy cost from player health at the start of battle
+    /// Deduct the tile energy cost from explore energy at the start of battle
     /// </summary>
     private void DeductTileEnergyCost()
     {
         int tileCost = BattleContext.GetTileEnergyCost();
-        if (tileCost > 0 && player != null)
+        if (tileCost > 0 && EnergyManager.Instance != null)
         {
-            Debug.Log($"[BattleManager] Deducting tile energy cost {tileCost} from player health");
-            player.TakeDamage(tileCost);
+            Debug.Log($"[BattleManager] Deducting tile energy cost {tileCost} from explore energy");
+            EnergyManager.Instance.UseEnergy(tileCost);
             
             // Show a message about the energy cost
             if (playerHPText != null)
@@ -196,7 +195,7 @@ public class BattleManager : MonoBehaviour
     private IEnumerator ShowEnergyCostMessage(int cost)
     {
         string originalText = playerHPText.text;
-        playerHPText.text = $"HP: {player.CurrentHP}/{player.MaxHP} (-{cost} from movement)";
+        playerHPText.text = $"HP: {player.CurrentHP}/{player.MaxHP} (-{cost} energy from movement)";
         playerHPText.color = Color.red;
         
         yield return new WaitForSeconds(2f);
@@ -328,6 +327,40 @@ public class BattleManager : MonoBehaviour
         }
         Debug.Log($"[BattleManager] Deck shuffled, first card: {deck[0]?.cardName ?? "null"}");
     }
+    
+    private void ShuffleDiscardPileBackIntoDeck()
+    {
+        if (discardPile.Count == 0)
+        {
+            Debug.Log("[BattleManager] Discard pile is empty, nothing to shuffle back");
+            return;
+        }
+        
+        // Move all cards from discard pile back to deck
+        deck.AddRange(discardPile);
+        discardPile.Clear();
+        
+        // Shuffle the deck
+        ShuffleDeck();
+        
+        Debug.Log($"[BattleManager] Shuffled {deck.Count} cards from discard pile back into deck");
+    }
+    
+    private void MarkTileAsConquered()
+    {
+        // Get the tile position from BattleContext (we'll need to store this)
+        Vector3Int tilePosition = BattleContext.GetTilePosition();
+        
+        if (ConqueredTileManager.Instance != null)
+        {
+            ConqueredTileManager.Instance.MarkTileAsConquered(tilePosition);
+            Debug.Log($"[BattleManager] Marked tile at {tilePosition} as conquered");
+        }
+        else
+        {
+            Debug.LogWarning("[BattleManager] ConqueredTileManager not found, cannot mark tile as conquered");
+        }
+    }
 
     public void StartPlayerTurn()
     {
@@ -343,10 +376,9 @@ public class BattleManager : MonoBehaviour
             currentEnergy = maxEnergy;
         }
         
-        // NEW: Reset round-based card system
-        exhaustedCards.Clear();
+        // Reset round-based card system
         cardsPlayedThisRound = 0;
-        Debug.Log($"[BattleManager] New round started. Cards available: {deck?.Count ?? 0 - exhaustedCards.Count}");
+        Debug.Log($"[BattleManager] New round started. Deck: {deck?.Count ?? 0}, Discard: {discardPile?.Count ?? 0}");
         
         // Refresh card visuals to show they're available again (only if deck exists)
         if (deck != null && deck.Count > 0)
@@ -370,6 +402,13 @@ public class BattleManager : MonoBehaviour
     public void DrawHand()
     {
         ClearHand();
+        
+        // If deck is empty, shuffle discard pile back into deck
+        if (deck.Count == 0 && discardPile.Count > 0)
+        {
+            ShuffleDiscardPileBackIntoDeck();
+        }
+        
         int cardsToDraw = Mathf.Min(maxHandSize, deck.Count);
         
         for (int i = 0; i < cardsToDraw; i++)
@@ -387,6 +426,8 @@ public class BattleManager : MonoBehaviour
         {
             handLayout.RefreshLayout();
         }
+        
+        Debug.Log($"[BattleManager] Drew {cardsToDraw} cards. Deck: {deck.Count}, Discard: {discardPile.Count}");
     }
 
     void CreateCardInHand(CardSO card)
@@ -435,11 +476,29 @@ public class BattleManager : MonoBehaviour
 
     public void DrawCard()
     {
+        // If deck is empty, shuffle discard pile back into deck
+        if (deck.Count == 0 && discardPile.Count > 0)
+        {
+            ShuffleDiscardPileBackIntoDeck();
+        }
+        
         if (deck.Count > 0)
         {
             CardSO card = deck[0];
             deck.RemoveAt(0);
             CreateCardInHand(card);
+            
+            // Force hand layout to refresh
+            if (handLayout != null)
+            {
+                handLayout.RefreshLayout();
+            }
+            
+            Debug.Log($"[BattleManager] Drew card: {card.cardName}. Deck: {deck.Count}, Discard: {discardPile.Count}");
+        }
+        else
+        {
+            Debug.Log("[BattleManager] Cannot draw card - deck and discard pile are empty");
         }
     }
 
@@ -590,18 +649,17 @@ public class BattleManager : MonoBehaviour
             return false;
         }
         
-        // Check if the specific card instance has already been played this round
-        if (exhaustedCards.Contains(card))
-        {
-            Debug.Log($"Card '{card.cardName}' has already been played this round. Cannot play again.");
-            return false;
-        }
+        // REMOVED: Same card restriction - players can now play the same card multiple times
+        // if (exhaustedCards.Contains(card))
+        // {
+        //     Debug.Log($"Card '{card.cardName}' has already been played this round. Cannot play again.");
+        //     return false;
+        // }
 
         if (currentEnergy >= card.energyCost)
         {
             currentEnergy -= card.energyCost;
             ResolveCard(card);
-            UpdateTopBar();
             
             // Move the card to the center play area instead of destroying it
             MoveCardToPlayArea(card);
@@ -609,17 +667,20 @@ public class BattleManager : MonoBehaviour
             // Add to discard pile
             discardPile.Add(card);
             
-            // NEW: Mark the specific card instance as exhausted for this round
-            exhaustedCards.Add(card);
+            // REMOVED: No longer tracking exhausted cards since same card can be played multiple times
+            // exhaustedCards.Add(card);
             cardsPlayedThisRound++;
 
             Debug.Log($"Played {card.cardName}. Energy remaining: {currentEnergy}. Cards played this round: {cardsPlayedThisRound}/{maxCardsPerRound}");
             
-            // Update card visuals to show exhaustion (only if card exists)
-            if (card != null)
-            {
-                UpdateCardVisualState(card, false);
-            }
+            // Update the top bar AFTER incrementing the counter
+            UpdateTopBar();
+            
+            // REMOVED: No longer updating card visuals for exhaustion since same card can be played multiple times
+            // if (card != null)
+            // {
+            //     UpdateCardVisualState(card, false);
+            // }
             
             // NEW: Update End Turn button state
             UpdateEndTurnButtonState();
@@ -646,11 +707,10 @@ public class BattleManager : MonoBehaviour
             return;
         }
         
-        // Enable End Turn button if cards have been played or if player wants to pass
-        bool canEndTurn = cardsPlayedThisRound > 0 || currentEnergy == 0;
-        endTurnButton.interactable = canEndTurn;
+        // Always enable End Turn button - player can always pass their turn
+        endTurnButton.interactable = true;
         
-        Debug.Log($"[BattleManager] End Turn button interactable set to: {canEndTurn}");
+        Debug.Log($"[BattleManager] End Turn button interactable set to: true");
         
         // Update button text to show what will happen
         var buttonText = endTurnButton.GetComponentInChildren<TextMeshProUGUI>();
@@ -671,33 +731,31 @@ public class BattleManager : MonoBehaviour
             Debug.LogWarning("[BattleManager] Could not find TextMeshProUGUI component in End Turn button");
         }
         
-        Debug.Log($"[BattleManager] End Turn button state updated: interactable={canEndTurn}, cardsPlayed={cardsPlayedThisRound}");
+        Debug.Log($"[BattleManager] End Turn button state updated: interactable=true, cardsPlayed={cardsPlayedThisRound}");
     }
     
     /// <summary>
-    /// NEW: Refresh card visuals to show availability
+    /// Refresh card visuals to show availability
     /// </summary>
     private void RefreshCardVisuals()
     {
-        if (deck == null || deck.Count == 0)
+        if (handArea == null)
         {
-            Debug.LogWarning("[BattleManager] RefreshCardVisuals called with null or empty deck");
+            Debug.LogWarning("[BattleManager] RefreshCardVisuals called with null hand area");
             return;
         }
         
-        foreach (var card in deck)
+        // Refresh visuals for all cards currently in hand
+        CardUI[] cardUIs = handArea.GetComponentsInChildren<CardUI>();
+        foreach (var cardUI in cardUIs)
         {
-            if (card != null)
+            if (cardUI != null && cardUI.CardData != null)
             {
-                UpdateCardVisualState(card, true);
-            }
-            else
-            {
-                Debug.LogWarning("[BattleManager] Found null card in deck during RefreshCardVisuals");
+                UpdateCardVisualState(cardUI.CardData, true);
             }
         }
         
-        Debug.Log($"[BattleManager] Refreshed visuals for {deck.Count} cards");
+        Debug.Log($"[BattleManager] Refreshed visuals for {cardUIs.Length} cards in hand");
     }
     
     /// <summary>
@@ -863,7 +921,6 @@ public class BattleManager : MonoBehaviour
         Debug.Log("Player turn ended. Enemy turn starting...");
         
         // Reset cards played this round
-        exhaustedCards.Clear();
         cardsPlayedThisRound = 0;
 
         // Resolve pending HP changes from player's cards
@@ -895,15 +952,9 @@ public class BattleManager : MonoBehaviour
         if (enemyHPText != null)
             enemyHPText.text = $"Enemy: {enemy.CurrentHP}/{enemy.MaxHP}";
         if (roundText != null)
-            roundText.text = $"Round: {currentRound}";
+            roundText.text = $"Round: {currentRound} | Cards: {cardsPlayedThisRound}/{maxCardsPerRound}";
         if (energyText != null)
             energyText.text = $"Energy: {currentEnergy}/{maxEnergy}";
-        
-        // NEW: Show card limit information
-        if (roundText != null)
-        {
-            roundText.text = $"Round: {currentRound} | Cards: {cardsPlayedThisRound}/{maxCardsPerRound}";
-        }
     }
 
     void UpdateEnemyArea()
@@ -957,6 +1008,10 @@ public class BattleManager : MonoBehaviour
         if (enemy.CurrentHP <= 0)
         {
             Debug.Log("Victory! Enemy defeated!");
+            
+            // Mark the tile as conquered
+            MarkTileAsConquered();
+            
             GrantPendingRewardToPlayer();
             ApplyPostBattleHealing();
             ShowVictory();

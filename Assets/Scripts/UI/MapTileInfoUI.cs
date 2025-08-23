@@ -25,6 +25,7 @@ public class MapTileInfoUI : MonoBehaviour
     private string selectedRewardDescription = string.Empty;
     private bool selectedRewardIsCard = true;
     private bool isPanelOpen = false;
+    private Vector3Int currentTilePosition = Vector3Int.zero;
 
     public System.Action OnOpened;
     public System.Action OnClosed;
@@ -202,27 +203,38 @@ public class MapTileInfoUI : MonoBehaviour
             return;
         }
 
+        // Check if this tile has already been conquered
+        bool isConquered = ConqueredTileManager.Instance != null && ConqueredTileManager.Instance.IsTileConquered(hexTile.GridPosition);
+
         string header = $"Tile ({hexTile.TileData?.tileType.ToString() ?? "Unknown"})";
         string details = hexTile.GetTileInfo();
         int cost = hexTile.TileData != null ? hexTile.TileData.energyCost : 0;
 
-        ApplyAndShow(header, details, cost);
+        ApplyAndShow(header, details, cost, isConquered);
     }
 
     public void ShowForGridPosition(Vector3Int gridPos, UnityEngine.Tilemaps.TileBase tileBase)
     {
         Debug.Log($"[MapTileInfoUI] ShowForGridPosition called with gridPos: {gridPos}, tileBase: {tileBase?.name ?? "null"}");
         
+        // Store the current tile position for battle
+        currentTilePosition = gridPos;
+        
+        // Check if this tile has already been conquered
+        bool isConquered = ConqueredTileManager.Instance != null && ConqueredTileManager.Instance.IsTileConquered(gridPos);
+        
         string tileName = tileBase != null ? tileBase.name : "Unknown";
-        string header = $"Tile {gridPos.x},{gridPos.y}";
-        string details = $"Tile Asset: {tileName}\nHas Encounter: Likely";
-        int cost = Mathf.Clamp(Random.Range(0, 4), 0, 9);
+        string header = isConquered ? $"Tile {gridPos.x},{gridPos.y} (Conquered)" : $"Tile {gridPos.x},{gridPos.y}";
+        string details = isConquered ? 
+            $"Tile Asset: {tileName}\nStatus: Already Conquered\nNo more encounters here" : 
+            $"Tile Asset: {tileName}\nHas Encounter: Likely";
+        int cost = isConquered ? 0 : Mathf.Clamp(Random.Range(0, 4), 0, 9);
 
         Debug.Log($"[MapTileInfoUI] About to call ApplyAndShow with header: {header}, details: {details}, cost: {cost}");
-        ApplyAndShow(header, details, cost);
+        ApplyAndShow(header, details, cost, isConquered);
     }
 
-    private void ApplyAndShow(string header, string details, int energyCost)
+    private void ApplyAndShow(string header, string details, int energyCost, bool isConquered = false)
     {
         Debug.Log($"[MapTileInfoUI] ApplyAndShow called with header: {header}, details: {details}, cost: {energyCost}");
         
@@ -276,6 +288,30 @@ public class MapTileInfoUI : MonoBehaviour
         }
 
         rewardText.text = $"Potential Reward: {selectedRewardDescription}";
+
+        // Handle conquered tiles - no rewards or battle
+        if (isConquered)
+        {
+            rewardText.text = "Status: Already Conquered - No Rewards Available";
+            
+            // Disable the battle button for conquered tiles
+            if (goToBattleButton != null)
+            {
+                goToBattleButton.interactable = false;
+                goToBattleButton.GetComponentInChildren<TextMeshProUGUI>().text = "Already Conquered";
+                Debug.Log("[MapTileInfoUI] Battle button disabled for conquered tile");
+            }
+        }
+        else
+        {
+            // Enable the battle button for available tiles
+            if (goToBattleButton != null)
+            {
+                goToBattleButton.interactable = true;
+                goToBattleButton.GetComponentInChildren<TextMeshProUGUI>().text = "Battle";
+                Debug.Log("[MapTileInfoUI] Battle button enabled for available tile");
+            }
+        }
 
         // Show the panel
         if (panelRoot != null)
@@ -388,6 +424,14 @@ public class MapTileInfoUI : MonoBehaviour
 
     public void OnGoToBattle()
     {
+        // Check if this tile has already been conquered
+        if (ConqueredTileManager.Instance != null && ConqueredTileManager.Instance.IsTileConquered(currentTilePosition))
+        {
+            Debug.Log($"[MapTileInfoUI] Tile at {currentTilePosition} has already been conquered, cannot battle again");
+            // You could show a message to the player here
+            return;
+        }
+        
         // Get the current energy cost from the cost text
         int energyCost = 0;
         if (costText != null && !string.IsNullOrEmpty(costText.text))
@@ -403,6 +447,11 @@ public class MapTileInfoUI : MonoBehaviour
         // Store the tile energy cost in BattleContext
         BattleContext.SetTileEnergyCost(energyCost);
         Debug.Log($"[MapTileInfoUI] Stored tile energy cost: {energyCost}");
+        
+        // Store the tile position for marking as conquered after battle
+        Vector3Int tilePosition = GetCurrentTilePosition();
+        BattleContext.SetTilePosition(tilePosition);
+        Debug.Log($"[MapTileInfoUI] Stored tile position: {tilePosition}");
         
         // Persist selected reward to the battle context
         if (!string.IsNullOrEmpty(selectedRewardDescription))
@@ -436,6 +485,11 @@ public class MapTileInfoUI : MonoBehaviour
             }
         }
     }
+    
+    private Vector3Int GetCurrentTilePosition()
+    {
+        return currentTilePosition;
+    }
 
     /// <summary>
     /// Show the tile info panel with the given tile data
@@ -453,8 +507,12 @@ public class MapTileInfoUI : MonoBehaviour
         string details = $"Type: {tileData.tileType}\nEnergy Cost: {tileData.energyCost}\nHas Encounter: {tileData.hasEncounter}";
         int cost = tileData.energyCost;
         
+        // Note: This method doesn't have grid position info, so we can't check if conquered
+        // You might want to update this method to accept a grid position parameter
+        bool isConquered = false; // Default to false since we don't have position info
+        
         // Show the panel with tile information
-        ApplyAndShow(header, details, cost);
+        ApplyAndShow(header, details, cost, isConquered);
     }
 }
 

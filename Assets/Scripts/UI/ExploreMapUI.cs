@@ -18,7 +18,6 @@ public class ExploreMapUI : MonoBehaviour
     [Header("Map Information")]
     [SerializeField] private TextMeshProUGUI energyText;
     [SerializeField] private TextMeshProUGUI chapterText;
-    [SerializeField] private TextMeshProUGUI locationText;
     
     [Header("Game Status")]
     [SerializeField] private TextMeshProUGUI statusText;
@@ -73,9 +72,6 @@ public class ExploreMapUI : MonoBehaviour
             
         if (chapterText == null)
             Debug.LogWarning("[ExploreMapUI] Chapter Text is not assigned (optional).");
-            
-        if (locationText == null)
-            Debug.LogWarning("[ExploreMapUI] Location Text is not assigned (optional).");
             
         if (statusText == null)
             Debug.LogWarning("[ExploreMapUI] Status Text is not assigned (optional).");
@@ -136,6 +132,16 @@ public class ExploreMapUI : MonoBehaviour
         {
             Debug.LogWarning("[ExploreMapUI] PlayerHealthManager not found!");
         }
+        
+        // Subscribe to energy changes
+        if (EnergyManager.Instance != null)
+        {
+            EnergyManager.Instance.OnEnergyChanged += OnEnergyChanged;
+        }
+        else
+        {
+            Debug.LogWarning("[ExploreMapUI] EnergyManager not found!");
+        }
     }
     
     private void OnDestroy()
@@ -147,26 +153,23 @@ public class ExploreMapUI : MonoBehaviour
             PlayerHealthManager.Instance.OnPlayerDied -= OnPlayerDied;
             PlayerHealthManager.Instance.OnPlayerResurrected -= OnPlayerResurrected;
         }
+        
+        // Unsubscribe from energy events
+        if (EnergyManager.Instance != null)
+        {
+            EnergyManager.Instance.OnEnergyChanged -= OnEnergyChanged;
+        }
     }
     
     private void UpdateUI()
     {
         // Update energy display
-        if (energyText != null && EnergyManager.Instance != null)
-        {
-            energyText.text = $"Energy: {EnergyManager.Instance.CurrentEnergy}/{EnergyManager.Instance.MaxEnergy}";
-        }
+        UpdateEnergyDisplay();
         
         // Update chapter display
         if (chapterText != null && GameManager.Instance != null)
         {
             chapterText.text = $"Chapter: {GameManager.Instance.currentChapter}";
-        }
-        
-        // Update location display
-        if (locationText != null)
-        {
-            locationText.text = "Location: Explore Map";
         }
         
         // Update status display
@@ -177,8 +180,6 @@ public class ExploreMapUI : MonoBehaviour
         
         // Update player health display
         UpdatePlayerHealthDisplay();
-        
-
     }
     
     private void UpdatePlayerHealthDisplay()
@@ -199,6 +200,28 @@ public class ExploreMapUI : MonoBehaviour
             else
             {
                 playerHealthText.color = Color.white;
+            }
+        }
+    }
+    
+    private void UpdateEnergyDisplay()
+    {
+        if (energyText != null && EnergyManager.Instance != null)
+        {
+            energyText.text = $"Energy: {EnergyManager.Instance.CurrentEnergy}/{EnergyManager.Instance.MaxEnergy}";
+            
+            // Change color based on energy status
+            if (EnergyManager.Instance.CurrentEnergy <= 5)
+            {
+                energyText.color = Color.red; // Low energy warning
+            }
+            else if (EnergyManager.Instance.CurrentEnergy >= EnergyManager.Instance.MaxEnergy * 0.8f)
+            {
+                energyText.color = Color.green; // High energy
+            }
+            else
+            {
+                energyText.color = Color.white; // Normal energy
             }
         }
     }
@@ -364,6 +387,15 @@ public class ExploreMapUI : MonoBehaviour
         ShowStatusMessage("Health restored to full!");
         UpdatePlayerHealthDisplay();
     }
+    
+    /// <summary>
+    /// Called when energy changes
+    /// </summary>
+    private void OnEnergyChanged(int newEnergy)
+    {
+        UpdateEnergyDisplay();
+        Debug.Log($"[ExploreMapUI] Energy changed to: {newEnergy}");
+    }
 
     private void FixRaycastBlockingIssues()
     {
@@ -476,6 +508,15 @@ public class ExploreMapUI : MonoBehaviour
         
         // Force refresh health display
         UpdatePlayerHealthDisplay();
+        
+        // Force refresh energy display
+        UpdateEnergyDisplay();
+        
+        // Refresh conquered tile visuals
+        if (ConqueredTileManager.Instance != null)
+        {
+            ConqueredTileManager.Instance.RefreshVisuals();
+        }
         
         // Also update the overall UI
         UpdateUI();
