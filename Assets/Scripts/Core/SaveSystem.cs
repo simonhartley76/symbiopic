@@ -59,11 +59,18 @@ public class SaveSystem {
     
     public static void LoadProgress()
     {
+        Debug.Log("[SaveSystem] Loading progress...");
+        
         // Load current chapter
         if (GameManager.Instance != null)
         {
             int chapter = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + CURRENT_CHAPTER_KEY, 1);
             GameManager.Instance.StartChapter(chapter);
+            Debug.Log($"[SaveSystem] Loaded chapter: {chapter}");
+        }
+        else
+        {
+            Debug.LogWarning("[SaveSystem] GameManager not ready, will load chapter later");
         }
         
         // Load player energy
@@ -74,6 +81,10 @@ public class SaveSystem {
             // Set the energy directly to the saved value instead of resetting to max first
             EnergyManager.Instance.SetEnergy(energy);
         }
+        else
+        {
+            Debug.LogWarning("[SaveSystem] EnergyManager not ready, will load energy later");
+        }
         
         // Load player health
         if (PlayerHealthManager.Instance != null)
@@ -83,36 +94,171 @@ public class SaveSystem {
             
             PlayerHealthManager.Instance.SetMaxHealth(maxHealth);
             PlayerHealthManager.Instance.SetHealth(health);
+            Debug.Log($"[SaveSystem] Loaded health: {health}/{maxHealth}");
+        }
+        else
+        {
+            Debug.LogWarning("[SaveSystem] PlayerHealthManager not ready, will load health later");
         }
         
-        // Load deck
+        // Load deck - be more defensive here
         if (PlayerDeckManager.Instance != null)
         {
             int deckCount = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + DECK_COUNT_KEY, 0);
-            List<CardSO> loadedDeck = new List<CardSO>();
+            Debug.Log($"[SaveSystem] Loading deck with {deckCount} cards");
             
-            for (int i = 0; i < deckCount; i++)
+            if (deckCount > 0)
             {
-                string cardId = PlayerPrefs.GetString(SAVE_KEY_PREFIX + CARD_PREFIX + i, "");
-                if (!string.IsNullOrEmpty(cardId))
+                List<CardSO> loadedDeck = new List<CardSO>();
+                
+                for (int i = 0; i < deckCount; i++)
                 {
-                    // TODO: Load card data from resources or card database
-                    // For now, we'll just create a placeholder
-                    CardSO card = ScriptableObject.CreateInstance<CardSO>();
-                    card.cardName = cardId;
-                    loadedDeck.Add(card);
+                    string cardId = PlayerPrefs.GetString(SAVE_KEY_PREFIX + CARD_PREFIX + i, "");
+                    if (!string.IsNullOrEmpty(cardId))
+                    {
+                        // TODO: Load card data from resources or card database
+                        // For now, we'll just create a placeholder
+                        CardSO card = ScriptableObject.CreateInstance<CardSO>();
+                        card.cardName = cardId;
+                        loadedDeck.Add(card);
+                    }
                 }
+                
+                PlayerDeckManager.Instance.InitializeDeck(loadedDeck);
+                Debug.Log($"[SaveSystem] Successfully loaded {loadedDeck.Count} cards into deck");
             }
-            
-            PlayerDeckManager.Instance.InitializeDeck(loadedDeck);
+            else
+            {
+                Debug.Log("[SaveSystem] No saved deck found, will use default deck");
+            }
+        }
+        else
+        {
+            Debug.LogWarning("[SaveSystem] PlayerDeckManager not ready, will load deck later");
         }
         
-        Debug.Log("Game progress loaded successfully!");
+        Debug.Log("[SaveSystem] Game progress loaded successfully!");
     }
     
     public static void ClearSaveData()
     {
         PlayerPrefs.DeleteAll();
         Debug.Log("Save data cleared!");
+    }
+    
+    /// <summary>
+    /// Check if there's any saved progress available
+    /// </summary>
+    public static bool HasSavedProgress()
+    {
+        return PlayerPrefs.HasKey(SAVE_KEY_PREFIX + CURRENT_CHAPTER_KEY);
+    }
+    
+    /// <summary>
+    /// Check if the game is in a valid state for loading saved progress
+    /// </summary>
+    public static bool IsGameStateValidForLoading()
+    {
+        return PlayerDeckManager.Instance != null && 
+               EnergyManager.Instance != null && 
+               PlayerHealthManager.Instance != null && 
+               GameManager.Instance != null;
+    }
+    
+    /// <summary>
+    /// Get the saved chapter number without loading the full progress
+    /// </summary>
+    public static int GetSavedChapter()
+    {
+        return PlayerPrefs.GetInt(SAVE_KEY_PREFIX + CURRENT_CHAPTER_KEY, 1);
+    }
+    
+    /// <summary>
+    /// Load saved progress when managers are ready (called from scene after initialization)
+    /// </summary>
+    public static void LoadProgressWhenReady()
+    {
+        Debug.Log("[SaveSystem] Loading progress when managers are ready...");
+        
+        // Load current chapter
+        if (GameManager.Instance != null)
+        {
+            int chapter = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + CURRENT_CHAPTER_KEY, 1);
+            GameManager.Instance.StartChapter(chapter);
+            Debug.Log($"[SaveSystem] Loaded chapter: {chapter}");
+        }
+        else
+        {
+            Debug.LogError("[SaveSystem] GameManager still not ready!");
+            return;
+        }
+        
+        // Load player energy
+        if (EnergyManager.Instance != null)
+        {
+            int energy = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + PLAYER_ENERGY_KEY, EnergyManager.Instance.MaxEnergy);
+            Debug.Log($"[SaveSystem] Loading energy: {energy} (default: {EnergyManager.Instance.MaxEnergy})");
+            EnergyManager.Instance.SetEnergy(energy);
+        }
+        else
+        {
+            Debug.LogError("[SaveSystem] EnergyManager still not ready!");
+            return;
+        }
+        
+        // Load player health
+        if (PlayerHealthManager.Instance != null)
+        {
+            int health = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + PLAYER_HEALTH_KEY, 30);
+            int maxHealth = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + PLAYER_MAX_HEALTH_KEY, 30);
+            
+            PlayerHealthManager.Instance.SetMaxHealth(maxHealth);
+            PlayerHealthManager.Instance.SetHealth(health);
+            Debug.Log($"[SaveSystem] Loaded health: {health}/{maxHealth}");
+        }
+        else
+        {
+            Debug.LogError("[SaveSystem] PlayerHealthManager still not ready!");
+            return;
+        }
+        
+        // Load deck
+        if (PlayerDeckManager.Instance != null)
+        {
+            int deckCount = PlayerPrefs.GetInt(SAVE_KEY_PREFIX + DECK_COUNT_KEY, 0);
+            Debug.Log($"[SaveSystem] Loading deck with {deckCount} cards");
+            
+            if (deckCount > 0)
+            {
+                List<CardSO> loadedDeck = new List<CardSO>();
+                
+                for (int i = 0; i < deckCount; i++)
+                {
+                    string cardId = PlayerPrefs.GetString(SAVE_KEY_PREFIX + CARD_PREFIX + i, "");
+                    if (!string.IsNullOrEmpty(cardId))
+                    {
+                        // TODO: Load card data from resources or card database
+                        // For now, we'll just create a placeholder
+                        CardSO card = ScriptableObject.CreateInstance<CardSO>();
+                        card.cardName = cardId;
+                        loadedDeck.Add(card);
+                    }
+                }
+                
+                PlayerDeckManager.Instance.InitializeDeck(loadedDeck);
+                Debug.Log($"[SaveSystem] Successfully loaded {loadedDeck.Count} cards into deck");
+            }
+            else
+            {
+                Debug.Log("[SaveSystem] No saved deck found, will use default deck");
+            }
+        }
+        else
+        {
+            Debug.LogError("[SaveSystem] PlayerDeckManager still not ready!");
+            return;
+        }
+        
+        Debug.Log("[SaveSystem] Game progress loaded successfully when managers were ready!");
     }
 }

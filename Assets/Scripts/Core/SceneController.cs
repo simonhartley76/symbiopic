@@ -59,15 +59,19 @@ public class SceneController : MonoBehaviour
         
         Debug.Log("[SceneController] Continuing last game...");
         
-        // Try to load saved progress, but don't fail if none exists
-        try
+        // Check if there's saved progress
+        if (SaveSystem.HasSavedProgress())
         {
-            SaveSystem.LoadProgress();
+            int savedChapter = SaveSystem.GetSavedChapter();
+            Debug.Log($"[SceneController] Found saved progress for chapter {savedChapter}");
         }
-        catch (System.Exception e)
+        else
         {
-            Debug.LogWarning($"[SceneController] Error loading progress, starting fresh: {e.Message}");
+            Debug.Log("[SceneController] No saved progress found, will start fresh");
         }
+        
+        // Don't try to load progress here - the scene will handle it when managers are ready
+        // Just load the scene and let HomeBaseUI.LoadSavedProgress() handle the actual loading
         
         LoadScene(homeBaseSceneName);
     }
@@ -80,7 +84,21 @@ public class SceneController : MonoBehaviour
         if (isLoadingScene) return;
         
         Debug.Log("[SceneController] Loading saved game...");
-        SaveSystem.LoadProgress();
+        
+        // Check if there's saved progress
+        if (SaveSystem.HasSavedProgress())
+        {
+            int savedChapter = SaveSystem.GetSavedChapter();
+            Debug.Log($"[SceneController] Found saved progress for chapter {savedChapter}");
+        }
+        else
+        {
+            Debug.Log("[SceneController] No saved progress found, will start fresh");
+        }
+        
+        // Don't try to load progress here - the scene will handle it when managers are ready
+        // Just load the scene and let HomeBaseUI.LoadSavedProgress() handle the actual loading
+        
         LoadScene(homeBaseSceneName);
     }
     

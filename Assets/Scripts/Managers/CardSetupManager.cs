@@ -45,6 +45,9 @@ public class CardSetupManager : MonoBehaviour
                     CardSO card = (CardSO)field.GetValue(exampleCards);
                     if (card != null)
                     {
+                        // Ensure special card abilities are properly set
+                        EnsureCardDataIsSet(card);
+                        
                         // Add the card to the deck manager's available cards
                         deckManager.AddAvailableCard(card);
                         cardsAdded++;
@@ -87,6 +90,79 @@ public class CardSetupManager : MonoBehaviour
         else
         {
             Debug.LogError("[CardSetupManager] Cannot initialize deck - PlayerDeckManager is null!");
+        }
+    }
+    
+    /// <summary>
+    /// Ensure that special card abilities are properly set
+    /// </summary>
+    private void EnsureCardDataIsSet(CardSO card)
+    {
+        if (card == null) return;
+        
+        // Set special abilities based on card name
+        switch (card.cardName)
+        {
+            case "Double Attack":
+                if (card.hitCount != 2)
+                {
+                    card.hitCount = 2;
+                    Debug.Log($"[CardSetupManager] Fixed Double Attack hitCount to 2");
+                }
+                break;
+                
+            case "Energy Burst":
+                if (card.energyGain != 4)
+                {
+                    card.energyGain = 4;
+                    Debug.Log($"[CardSetupManager] Fixed Energy Burst energyGain to 4");
+                }
+                if (card.drawCards != 2)
+                {
+                    card.drawCards = 2;
+                    Debug.Log($"[CardSetupManager] Fixed Energy Burst drawCards to 2");
+                }
+                break;
+                
+            case "Shield Block":
+                if (card.energyGain != 2)
+                {
+                    card.energyGain = 2;
+                    Debug.Log($"[CardSetupManager] Fixed Shield Block energyGain to 2");
+                }
+                break;
+                
+            case "Defensive Stance":
+                if (card.drawCards != 1)
+                {
+                    card.drawCards = 1;
+                    Debug.Log($"[CardSetupManager] Fixed Defensive Stance drawCards to 1");
+                }
+                break;
+                
+            case "Battle Rage":
+                if (card.energyGain != 1)
+                {
+                    card.energyGain = 1;
+                    Debug.Log($"[CardSetupManager] Fixed Battle Rage energyGain to 1");
+                }
+                break;
+                
+            case "Rapid Strike":
+                if (card.hitCount != 2)
+                {
+                    card.hitCount = 2;
+                    Debug.Log($"[CardSetupManager] Fixed Rapid Strike hitCount to 2");
+                }
+                break;
+                
+            case "Piercing Strike":
+                if (card.ignoreBlock != 2)
+                {
+                    card.ignoreBlock = 2;
+                    Debug.Log($"[CardSetupManager] Fixed Piercing Strike ignoreBlock to 2");
+                }
+                break;
         }
     }
     

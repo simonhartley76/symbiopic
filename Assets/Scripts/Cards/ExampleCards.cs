@@ -91,6 +91,7 @@ public class ExampleCards : ScriptableObject
             doubleAttack.baseHealing = 0;
             doubleAttack.isConsumable = false;
             doubleAttack.canBeModified = true;
+            doubleAttack.hitCount = 2; // Deal damage twice
         }
 
         // Shield Block
@@ -106,6 +107,7 @@ public class ExampleCards : ScriptableObject
             shieldBlock.baseHealing = 10;
             shieldBlock.isConsumable = false;
             shieldBlock.canBeModified = true;
+            shieldBlock.energyGain = 2; // Gain 2 energy
         }
 
         // Mass Heal
@@ -136,6 +138,19 @@ public class ExampleCards : ScriptableObject
             energyBurst.baseHealing = 0;
             energyBurst.isConsumable = true;
             energyBurst.canBeModified = true;
+            energyBurst.energyGain = 4; // Gain 4 energy
+            energyBurst.drawCards = 2; // Draw 2 cards
         }
+    }
+    
+    /// <summary>
+    /// Ensure all card data is properly set (call this at runtime if needed)
+    /// </summary>
+    public void EnsureCardData()
+    {
+        // Force OnValidate to run to ensure all card data is set
+        #if UNITY_EDITOR
+        UnityEditor.EditorUtility.SetDirty(this);
+        #endif
     }
 } 

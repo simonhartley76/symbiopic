@@ -2819,8 +2819,79 @@ public class HomeBaseUI : MonoBehaviour
     /// </summary>
     private void LoadSavedProgress()
     {
-        // This method can be expanded to load additional saved progress
-        // For now, it's a placeholder for future functionality
-        Debug.Log("[HomeBaseUI] Loaded saved progress.");
+        Debug.Log("[HomeBaseUI] Attempting to load saved progress...");
+        
+        // Wait a frame to ensure all managers are initialized
+        StartCoroutine(LoadSavedProgressDelayed());
+    }
+    
+    /// <summary>
+    /// Load saved progress after a delay to ensure managers are ready
+    /// </summary>
+    private IEnumerator LoadSavedProgressDelayed()
+    {
+        // Wait a frame to ensure all managers are initialized
+        yield return null;
+        
+        // Wait for all managers to be ready
+        int maxWaitFrames = 100; // Wait up to 100 frames (about 2 seconds)
+        int waitCount = 0;
+        
+        while (waitCount < maxWaitFrames)
+        {
+            if (SaveSystem.IsGameStateValidForLoading())
+            {
+                Debug.Log("[HomeBaseUI] All managers are ready, proceeding to load saved progress");
+                break;
+            }
+            
+            waitCount++;
+            yield return null;
+        }
+        
+        if (waitCount >= maxWaitFrames)
+        {
+            Debug.LogWarning("[HomeBaseUI] Timed out waiting for managers to be ready, will start fresh");
+            yield break;
+        }
+        
+        // Check if we have saved progress to load
+        if (PlayerPrefs.HasKey("Symbiopic_Save_CurrentChapter"))
+        {
+            Debug.Log("[HomeBaseUI] Found saved progress, loading...");
+            
+            // Try to load the saved progress
+            try
+            {
+                SaveSystem.LoadProgressWhenReady();
+                Debug.Log("[HomeBaseUI] Successfully loaded saved progress");
+                
+                // Update the UI to reflect the loaded state
+                UpdateRequirementText();
+                UpdateHandCount();
+                UpdateDeckCount();
+                
+                // Check if starting hand was already confirmed
+                if (PlayerDeckManager.Instance != null && PlayerDeckManager.Instance.HasConfirmedStartingHand)
+                {
+                    hasConfirmedStartingHand = true;
+                    if (startingHandRequirementPanel != null)
+                        startingHandRequirementPanel.SetActive(false);
+                    
+                    // Enable explore button if hand was confirmed
+                    if (exploreMapButton != null)
+                        exploreMapButton.interactable = true;
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[HomeBaseUI] Error loading saved progress: {e.Message}\n{e.StackTrace}");
+                Debug.Log("[HomeBaseUI] Will start with fresh game state");
+            }
+        }
+        else
+        {
+            Debug.Log("[HomeBaseUI] No saved progress found, starting fresh");
+        }
     }
 } 

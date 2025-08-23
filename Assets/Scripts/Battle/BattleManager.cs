@@ -29,6 +29,7 @@ public class BattleManager : MonoBehaviour
     [Header("Enemy Area UI")]
     public Image enemyPortrait;
     public TextMeshProUGUI enemyIntentText;
+    public TextMeshProUGUI enemyBlockText; // Display enemy block amount
     public GameObject enemyFXContainer;
     
     [Header("Bottom Bar UI")]
@@ -62,6 +63,7 @@ public class BattleManager : MonoBehaviour
     private int pendingPlayerDamage = 0;
     private int pendingPlayerHealing = 0;
     private int pendingEnemyDamage = 0;
+    private int pendingEnemyBlockIgnore = 0; // Track block ignore amount
     
     // Round-based card limiting system
     [Header("Round Settings")]
@@ -398,6 +400,57 @@ public class BattleManager : MonoBehaviour
         UpdateTopBar();
         UpdateEnemyArea();
     }
+    
+    /// <summary>
+    /// Draws cards at the end of the turn to avoid drawing during card resolution
+    /// </summary>
+    private IEnumerator DrawCardsAtEndOfTurn(int cardsToDraw)
+    {
+        Debug.Log($"[BattleManager] Starting end-of-turn card draw for {cardsToDraw} cards");
+        
+        // Wait until the end of the current turn
+        yield return new WaitUntil(() => !isPlayerTurn);
+        
+        Debug.Log($"[BattleManager] Player turn ended, drawing {cardsToDraw} cards from end-of-turn effect");
+        
+        // Draw the specified number of cards
+        for (int i = 0; i < cardsToDraw; i++)
+        {
+            if (deck.Count > 0)
+            {
+                CardSO card = deck[0];
+                deck.RemoveAt(0);
+                CreateCardInHand(card);
+                Debug.Log($"[BattleManager] Drew card '{card.cardName}' from end-of-turn effect ({i + 1}/{cardsToDraw})");
+            }
+            else if (discardPile.Count > 0)
+            {
+                // If deck is empty, shuffle discard pile back
+                Debug.Log("[BattleManager] Deck empty, shuffling discard pile back");
+                ShuffleDiscardPileBackIntoDeck();
+                if (deck.Count > 0)
+                {
+                    CardSO card = deck[0];
+                    deck.RemoveAt(0);
+                    CreateCardInHand(card);
+                    Debug.Log($"[BattleManager] Drew card '{card.cardName}' from shuffled discard pile ({i + 1}/{cardsToDraw})");
+                }
+            }
+            else
+            {
+                Debug.LogWarning($"[BattleManager] No cards available to draw from end-of-turn effect ({i + 1}/{cardsToDraw})");
+                break;
+            }
+        }
+        
+        // Force hand layout to refresh after drawing
+        if (handLayout != null)
+        {
+            handLayout.RefreshLayout();
+        }
+        
+        Debug.Log($"[BattleManager] End-of-turn card draw complete. Hand size: {handArea?.childCount ?? 0}");
+    }
 
     public void DrawHand()
     {
@@ -443,6 +496,8 @@ public class BattleManager : MonoBehaviour
             Debug.LogError("[BattleManager] Hand area is null!");
             return;
         }
+        
+        Debug.Log($"[BattleManager] Creating card in hand: {card.cardName} - Power: {card.basePower}, Hits: {card.hitCount}, IgnoreBlock: {card.ignoreBlock}, DrawCards: {card.drawCards}");
         
         var cardGO = Instantiate(cardPrefab, handArea);
         
@@ -867,24 +922,71 @@ public class BattleManager : MonoBehaviour
 
     void ResolveCard(CardSO card)
     {
+        Debug.Log($"[BattleManager] Resolving card: {card.cardName}");
+        Debug.Log($"[BattleManager] Card data - basePower: {card.basePower}, hitCount: {card.hitCount}, ignoreBlock: {card.ignoreBlock}, drawCards: {card.drawCards}");
+        
         if (card.cardType == CardType.Fight)
         {
-            pendingEnemyDamage += card.basePower;
-            Debug.Log($"Queued {card.basePower} damage to enemy!");
+            // Handle multi-hit attacks
+            int totalDamage = 0;
+            int hitCount = card.hitCount > 0 ? card.hitCount : 1;
+            
+            Debug.Log($"[BattleManager] Processing {hitCount} hits with {card.basePower} damage each");
+            
+            for (int i = 0; i < hitCount; i++)
+            {
+                totalDamage += card.basePower;
+                Debug.Log($"[BattleManager] Hit {i + 1}/{hitCount}: {card.basePower} damage (running total: {totalDamage})");
+            }
+            
+            pendingEnemyDamage += totalDamage;
+            Debug.Log($"[BattleManager] Queued {totalDamage} total damage to enemy ({hitCount} hits of {card.basePower})!");
+            
+            // Handle block ignore
+            if (card.ignoreBlock > 0)
+            {
+                // Store block ignore amount for when damage is actually applied
+                pendingEnemyBlockIgnore = Mathf.Max(pendingEnemyBlockIgnore, card.ignoreBlock);
+                Debug.Log($"[BattleManager] Card ignores {card.ignoreBlock} block (total ignore: {pendingEnemyBlockIgnore})");
+            }
         }
         else if (card.cardType == CardType.Explore)
         {
-            Debug.Log("Explored the area!");
+            Debug.Log("[BattleManager] Explored the area!");
         }
         else if (card.cardType == CardType.Water)
         {
             pendingPlayerHealing += card.baseHealing;
-            Debug.Log($"Queued {card.baseHealing} healing!");
+            Debug.Log($"[BattleManager] Queued {card.baseHealing} healing to player!");
         }
         else if (card.cardType == CardType.Energy)
         {
             currentEnergy += card.energyGain;
-            Debug.Log($"Gained {card.energyGain} energy!");
+            Debug.Log($"[BattleManager] Gained {card.energyGain} energy!");
+        }
+        
+        // Handle universal card effects (regardless of type)
+        
+        // Handle energy gain from any card type
+        if (card.energyGain > 0 && card.cardType != CardType.Energy)
+        {
+            currentEnergy += card.energyGain;
+            Debug.Log($"[BattleManager] Card granted {card.energyGain} energy!");
+        }
+        
+        // Handle healing from any card type
+        if (card.healingAmount > 0 && card.cardType != CardType.Water)
+        {
+            pendingPlayerHealing += card.healingAmount;
+            Debug.Log($"[BattleManager] Card granted {card.healingAmount} healing!");
+        }
+        
+        // Handle card drawing
+        if (card.drawCards > 0)
+        {
+            Debug.Log($"[BattleManager] Card will draw {card.drawCards} cards at end of turn");
+            // We'll handle drawing at the end of the turn to avoid drawing during card resolution
+            StartCoroutine(DrawCardsAtEndOfTurn(card.drawCards));
         }
         
         UpdateTopBar();
@@ -932,6 +1034,10 @@ public class BattleManager : MonoBehaviour
         // Enemy turn
         pendingPlayerDamage += enemy.NextIntentDamage;
         enemy.TakeTurn(player);
+        
+        // Clear enemy block at start of enemy turn
+        enemy.ClearBlock();
+        
         UpdateTopBar();
         
         // Resolve enemy damage at end of turn
@@ -959,8 +1065,23 @@ public class BattleManager : MonoBehaviour
 
     void UpdateEnemyArea()
     {
+        if (enemy == null) return;
+        
         if (enemyIntentText != null)
             enemyIntentText.text = $"Intent: Deal {enemy.NextIntentDamage} damage";
+        if (enemyBlockText != null)
+        {
+            if (enemy.CurrentBlock > 0)
+            {
+                enemyBlockText.text = $"Block: {enemy.CurrentBlock}";
+                enemyBlockText.color = Color.cyan; // Highlight block text
+            }
+            else
+            {
+                enemyBlockText.text = "Block: 0";
+                enemyBlockText.color = Color.white; // Normal text
+            }
+        }
     }
 
     void ShowBattleInfo()
@@ -973,9 +1094,12 @@ public class BattleManager : MonoBehaviour
         // Resolve enemy damage
         if (pendingEnemyDamage > 0)
         {
-            enemy.TakeDamage(pendingEnemyDamage);
-            Debug.Log($"Resolved {pendingEnemyDamage} damage to enemy!");
+            Debug.Log($"[BattleManager] About to apply {pendingEnemyDamage} damage to enemy (current HP: {enemy.CurrentHP})");
+            Debug.Log($"[BattleManager] Block ignore amount: {pendingEnemyBlockIgnore}");
+            enemy.TakeDamage(pendingEnemyDamage, pendingEnemyBlockIgnore);
+            Debug.Log($"[BattleManager] Enemy HP after damage: {enemy.CurrentHP}");
             pendingEnemyDamage = 0;
+            pendingEnemyBlockIgnore = 0; // Reset block ignore after application
         }
         
         // Resolve player healing
@@ -1205,6 +1329,64 @@ public class BattleManager : MonoBehaviour
         {
             // If we're in defeat celebration, return to home base
             ReturnToHomeBase();
+        }
+    }
+
+    [ContextMenu("Give Enemy Block (Test)")]
+    public void GiveEnemyBlockTest()
+    {
+        if (enemy != null)
+        {
+            enemy.AddBlock(5);
+            UpdateEnemyArea();
+            Debug.Log("[BattleManager] Gave enemy 5 block for testing");
+        }
+    }
+    
+    [ContextMenu("Clear Enemy Block (Test)")]
+    public void ClearEnemyBlockTest()
+    {
+        if (enemy != null)
+        {
+            enemy.ClearBlock();
+            UpdateEnemyArea();
+            Debug.Log("[BattleManager] Cleared enemy block for testing");
+        }
+    }
+    
+    [ContextMenu("Inspect Hand Cards")]
+    public void InspectHandCards()
+    {
+        Debug.Log("[BattleManager] Inspecting hand cards...");
+        if (handArea != null)
+        {
+            CardUI[] handCards = handArea.GetComponentsInChildren<CardUI>();
+            Debug.Log($"[BattleManager] Found {handCards.Length} cards in hand");
+            
+            foreach (var cardUI in handCards)
+            {
+                if (cardUI.CardData != null)
+                {
+                    var card = cardUI.CardData;
+                    Debug.Log($"[BattleManager] Card: {card.cardName} - Power: {card.basePower}, Hits: {card.hitCount}, IgnoreBlock: {card.ignoreBlock}, DrawCards: {card.drawCards}");
+                }
+            }
+        }
+    }
+    
+    [ContextMenu("Inspect Deck Cards")]
+    public void InspectDeckCards()
+    {
+        Debug.Log("[BattleManager] Inspecting deck cards...");
+        Debug.Log($"[BattleManager] Deck has {deck.Count} cards");
+        
+        for (int i = 0; i < Mathf.Min(deck.Count, 5); i++) // Show first 5 cards
+        {
+            var card = deck[i];
+            if (card != null)
+            {
+                Debug.Log($"[BattleManager] Deck[{i}]: {card.cardName} - Power: {card.basePower}, Hits: {card.hitCount}, IgnoreBlock: {card.ignoreBlock}, DrawCards: {card.drawCards}");
+            }
         }
     }
 }
