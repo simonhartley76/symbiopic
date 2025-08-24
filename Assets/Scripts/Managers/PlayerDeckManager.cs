@@ -10,13 +10,45 @@ public class PlayerDeckManager : MonoBehaviour
     private static PlayerDeckManager instance;
     public static PlayerDeckManager Instance => instance;
 
+    /// <summary>
+    /// Check if a PlayerDeckManager instance already exists
+    /// </summary>
+    public static bool HasInstance => instance != null;
+    
+    /// <summary>
+    /// Get the current instance, creating one if none exists
+    /// </summary>
+    public static PlayerDeckManager GetOrCreateInstance()
+    {
+        if (instance == null)
+        {
+            // Try to find an existing instance first
+            instance = FindFirstObjectByType<PlayerDeckManager>();
+            if (instance == null)
+            {
+                // Create a new instance if none exists
+                GameObject go = new GameObject("PlayerDeckManager");
+                instance = go.AddComponent<PlayerDeckManager>();
+                DontDestroyOnLoad(go);
+            }
+        }
+        return instance;
+    }
+
     [Header("Deck Settings")]
     [SerializeField] private List<CardSO> allAvailableCards = new List<CardSO>();
-    [SerializeField] private int deckSize = 25; // Increased from 15 for better balance
+    [SerializeField] private int startingDeckSize = 12; // Start with smaller deck
+    [SerializeField] private int maxDeckSize = 25; // Maximum deck size
+    [SerializeField] private int currentDeckSize; // Current deck size (starts at startingDeckSize)
     [SerializeField] private int handSize = 5;  // Increased from 4 for better options
     
     // Progressive drawing system
     [SerializeField] private int cardsPerTurn = 3; // Draw 3 new cards per turn for better card flow
+
+    // Deck progression system
+    [SerializeField] private int gamesPlayed = 0; // Track games completed
+    [SerializeField] private int deckSizeIncreaseThreshold = 3; // Increase deck size every 3 games
+    [SerializeField] private int deckSizeIncreaseAmount = 2; // Add 2 cards per increase
 
     [Header("Starting Hand Management")]
     [SerializeField] private bool hasConfirmedStartingHand = false;
@@ -26,9 +58,12 @@ public class PlayerDeckManager : MonoBehaviour
     private bool isInitialized = false;
 
     public List<CardSO> AllAvailableCards => allAvailableCards;
-    public int DeckSize => deckSize;
+    public int DeckSize => currentDeckSize;
     public int HandSize => handSize;
     public int CardsPerTurn => cardsPerTurn;
+    public int StartingDeckSize => startingDeckSize;
+    public int MaxDeckSize => maxDeckSize;
+    public int GamesPlayed => gamesPlayed;
     
     public bool IsDeckReady => isInitialized && (currentDeck.Count > 0 || currentHand.Count > 0);
     public bool HasConfirmedStartingHand => hasConfirmedStartingHand;
@@ -37,17 +72,31 @@ public class PlayerDeckManager : MonoBehaviour
     {
         try
         {
+            // Check if another instance already exists
+            if (instance != null && instance != this)
+            {
+                Debug.LogWarning($"[PlayerDeckManager] Multiple instances detected! Destroying duplicate. Instance: {instance.name}, This: {gameObject.name}");
+                Destroy(gameObject);
+                return;
+            }
+            
             if (instance == null)
             {
                 instance = this;
                 DontDestroyOnLoad(gameObject);
                 
+                // Initialize current deck size to starting value
+                currentDeckSize = startingDeckSize;
+                
                 // Initialize with empty collections
                 currentDeck = new List<CardSO>();
                 currentHand = new List<CardSO>();
+                
+                Debug.Log($"[PlayerDeckManager] Initialized with deck size: {currentDeckSize}");
             }
             else
             {
+                Debug.LogWarning("[PlayerDeckManager] Multiple instances detected! Destroying duplicate.");
                 Destroy(gameObject);
             }
         }
@@ -112,7 +161,7 @@ public class PlayerDeckManager : MonoBehaviour
 
             // Create a balanced deck with more attack cards
             var balancedCards = CreateBalancedDeck();
-            int cardsToAdd = Mathf.Min(deckSize, balancedCards.Count);
+            int cardsToAdd = Mathf.Min(currentDeckSize, balancedCards.Count);
             
             for (int i = 0; i < cardsToAdd; i++)
             {
@@ -164,9 +213,9 @@ public class PlayerDeckManager : MonoBehaviour
         }
         
         // Ensure we have a good mix: 60% attack, 25% defensive, 15% utility
-        int targetAttackCards = Mathf.RoundToInt(deckSize * 0.6f);
-        int targetDefensiveCards = Mathf.RoundToInt(deckSize * 0.25f);
-        int targetUtilityCards = Mathf.RoundToInt(deckSize * 0.15f);
+        int targetAttackCards = Mathf.RoundToInt(currentDeckSize * 0.6f);
+        int targetDefensiveCards = Mathf.RoundToInt(currentDeckSize * 0.25f);
+        int targetUtilityCards = Mathf.RoundToInt(currentDeckSize * 0.15f);
         
         // Add attack cards first (most important for winning battles)
         for (int i = 0; i < Mathf.Min(targetAttackCards, attackCards.Count); i++)
@@ -187,7 +236,7 @@ public class PlayerDeckManager : MonoBehaviour
         }
         
         // If we don't have enough cards, duplicate some attack cards to fill the deck
-        while (balancedCards.Count < deckSize && attackCards.Count > 0)
+        while (balancedCards.Count < currentDeckSize && attackCards.Count > 0)
         {
             int randomIndex = Random.Range(0, attackCards.Count);
             balancedCards.Add(attackCards[randomIndex]);
@@ -217,15 +266,31 @@ public class PlayerDeckManager : MonoBehaviour
                 return;
             }
 
+            Debug.Log($"[PlayerDeckManager] InitializeDeck called with {specificCards.Count} cards");
+            
             // Clear existing deck and hand
             currentDeck.Clear();
             currentHand.Clear();
 
-            // Add specific cards to deck
-            currentDeck.AddRange(specificCards);
+            // Add specific cards to deck, filtering out null entries
+            int validCardsAdded = 0;
+            foreach (var card in specificCards)
+            {
+                if (card != null)
+                {
+                    currentDeck.Add(card);
+                    validCardsAdded++;
+                }
+                else
+                {
+                    Debug.LogWarning("[PlayerDeckManager] InitializeDeck: Skipping null card in specificCards!");
+                }
+            }
+            Debug.Log($"[PlayerDeckManager] Added {validCardsAdded} valid cards to deck. Deck count now: {currentDeck.Count}");
 
             // Draw initial hand
             DrawInitialHand();
+            Debug.Log($"[PlayerDeckManager] After DrawInitialHand - Deck count: {currentDeck.Count}, Hand count: {currentHand.Count}");
             isInitialized = true;
         }
         catch (System.Exception e)
@@ -246,10 +311,14 @@ public class PlayerDeckManager : MonoBehaviour
                 return;
             }
 
+            Debug.Log($"[PlayerDeckManager] DrawInitialHand: Starting with {currentDeck.Count} cards in deck");
+            
             // Draw a balanced initial hand with more attack cards
             var balancedHand = DrawBalancedHand();
             currentHand.Clear();
             currentHand.AddRange(balancedHand);
+            
+            Debug.Log($"[PlayerDeckManager] DrawInitialHand: Drew {balancedHand.Count} cards to hand. Deck now has {currentDeck.Count} cards, hand has {currentHand.Count} cards");
         }
         catch (System.Exception e)
         {
@@ -362,12 +431,60 @@ public class PlayerDeckManager : MonoBehaviour
 
     public List<CardSO> GetCurrentDeck()
     {
+        Debug.Log($"[PlayerDeckManager] GetCurrentDeck called - IsDeckReady: {IsDeckReady}, Initialized: {isInitialized}, Deck size: {currentDeck.Count}, Hand size: {currentHand.Count}");
+        
         if (!IsDeckReady)
         {
             Debug.LogWarning("[PlayerDeckManager] Deck not ready! Initialized: " + isInitialized + ", Deck size: " + currentDeck.Count + ", Hand size: " + currentHand.Count);
             return new List<CardSO>();
         }
-        return new List<CardSO>(currentDeck);
+        
+        var result = new List<CardSO>(currentDeck);
+        Debug.Log($"[PlayerDeckManager] GetCurrentDeck returning {result.Count} cards");
+        return result;
+    }
+    
+    /// <summary>
+    /// Get all cards (both deck and hand) for display purposes
+    /// </summary>
+    public List<CardSO> GetAllCards()
+    {
+        var allCards = new List<CardSO>();
+        
+        // Add deck cards, filtering out null entries
+        if (currentDeck != null)
+        {
+            foreach (var card in currentDeck)
+            {
+                if (card != null)
+                {
+                    allCards.Add(card);
+                }
+                else
+                {
+                    Debug.LogWarning("[PlayerDeckManager] GetAllCards: Found null card in currentDeck!");
+                }
+            }
+        }
+        
+        // Add hand cards, filtering out null entries
+        if (currentHand != null)
+        {
+            foreach (var card in currentHand)
+            {
+                if (card != null)
+                {
+                    allCards.Add(card);
+                }
+                else
+                {
+                    Debug.LogWarning("[PlayerDeckManager] GetAllCards: Found null card in currentHand!");
+                }
+            }
+        }
+        
+        Debug.Log($"[PlayerDeckManager] GetAllCards returning {allCards.Count} valid cards (deck: {currentDeck?.Count ?? 0}, hand: {currentHand?.Count ?? 0})");
+        return allCards;
     }
 
     public List<CardSO> GetCurrentHand()
@@ -636,7 +753,67 @@ public class PlayerDeckManager : MonoBehaviour
     // Option A: Set deck size for progression
     public void SetDeckSize(int newSize)
     {
-        deckSize = Mathf.Max(10, newSize); // Minimum 10 cards
+        currentDeckSize = Mathf.Max(10, newSize); // Minimum 10 cards
+    }
+
+    /// <summary>
+    /// Mark a game as completed and potentially increase deck size
+    /// </summary>
+    public void MarkGameCompleted()
+    {
+        gamesPlayed++;
+        Debug.Log($"[PlayerDeckManager] Game completed! Total games: {gamesPlayed}");
+        
+        // Check if we should increase deck size
+        if (gamesPlayed % deckSizeIncreaseThreshold == 0)
+        {
+            int newDeckSize = Mathf.Min(maxDeckSize, currentDeckSize + deckSizeIncreaseAmount);
+            if (newDeckSize > currentDeckSize)
+            {
+                currentDeckSize = newDeckSize;
+                Debug.Log($"[PlayerDeckManager] Deck size increased to {currentDeckSize} after {gamesPlayed} games!");
+                
+                // Optionally add more cards to the current deck
+                AddMoreCardsToDeck();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Add more cards to the current deck when deck size increases
+    /// </summary>
+    private void AddMoreCardsToDeck()
+    {
+        if (allAvailableCards == null || allAvailableCards.Count == 0) return;
+        
+        int currentCardCount = currentDeck.Count;
+        int targetCardCount = currentDeckSize;
+        int cardsToAdd = targetCardCount - currentCardCount;
+        
+        if (cardsToAdd <= 0) return;
+        
+        Debug.Log($"[PlayerDeckManager] Adding {cardsToAdd} more cards to deck");
+        
+        // Add random cards to fill the new deck size
+        for (int i = 0; i < cardsToAdd; i++)
+        {
+            var randomCard = allAvailableCards[Random.Range(0, allAvailableCards.Count)];
+            if (randomCard != null && !currentDeck.Contains(randomCard))
+            {
+                currentDeck.Add(randomCard);
+            }
+        }
+        
+        Debug.Log($"[PlayerDeckManager] Deck now contains {currentDeck.Count} cards");
+    }
+
+    /// <summary>
+    /// Reset deck size to starting value (for new game)
+    /// </summary>
+    public void ResetDeckSize()
+    {
+        currentDeckSize = startingDeckSize;
+        Debug.Log($"[PlayerDeckManager] Deck size reset to starting size: {currentDeckSize}");
     }
 
     // Option A: Set hand size for progression
@@ -658,6 +835,9 @@ public class PlayerDeckManager : MonoBehaviour
         currentDeck.Clear();
         currentHand.Clear();
         hasConfirmedStartingHand = false;
+        
+        // Reset deck size and progression for new game
+        ResetDeckSize();
         
         // Ensure we have available cards loaded
         if (allAvailableCards == null || allAvailableCards.Count == 0)
@@ -747,8 +927,8 @@ public class PlayerDeckManager : MonoBehaviour
         Debug.Log($"[PlayerDeckManager] Card distribution - Attack: {attackCards.Count}, Defend: {defendCards.Count}, Other: {otherCards.Count}");
         
         // Ensure we have enough attack cards (at least 40% of deck should be attack cards)
-        int minAttackCards = Mathf.Max(3, Mathf.RoundToInt(deckSize * 0.4f));
-        int minDefendCards = Mathf.Max(2, Mathf.RoundToInt(deckSize * 0.3f));
+        int minAttackCards = Mathf.Max(3, Mathf.RoundToInt(currentDeckSize * 0.4f));
+        int minDefendCards = Mathf.Max(2, Mathf.RoundToInt(currentDeckSize * 0.3f));
         
         // Add attack cards first
         if (attackCards.Count > 0)
@@ -771,7 +951,7 @@ public class PlayerDeckManager : MonoBehaviour
         }
         
         // Fill remaining slots with other cards
-        int remainingSlots = deckSize - currentDeck.Count;
+        int remainingSlots = currentDeckSize - currentDeck.Count;
         if (remainingSlots > 0 && otherCards.Count > 0)
         {
             var shuffledOther = new List<CardSO>(otherCards);
@@ -782,7 +962,7 @@ public class PlayerDeckManager : MonoBehaviour
         }
         
         // If we still don't have enough cards, duplicate some cards to reach deck size
-        while (currentDeck.Count < deckSize && allAvailableCards.Count > 0)
+        while (currentDeck.Count < currentDeckSize && allAvailableCards.Count > 0)
         {
             var randomCard = allAvailableCards[Random.Range(0, allAvailableCards.Count)];
             if (randomCard != null)

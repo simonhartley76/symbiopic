@@ -44,9 +44,14 @@ public class SceneSetupHelper : MonoBehaviour
         }
         
         // Check and create PlayerDeckManager
-        if (createPlayerDeckManager && PlayerDeckManager.Instance == null)
+        if (createPlayerDeckManager && !PlayerDeckManager.HasInstance)
         {
+            Debug.Log("[SceneSetupHelper] Creating PlayerDeckManager instance");
             CreateManager("PlayerDeckManager", playerDeckManagerPrefab, "Prefabs/Managers/PlayerDeckManager");
+        }
+        else if (createPlayerDeckManager && PlayerDeckManager.HasInstance)
+        {
+            Debug.Log("[SceneSetupHelper] PlayerDeckManager instance already exists, skipping creation");
         }
         
         // Check and create CardUIManager

@@ -102,7 +102,12 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, 
     
     public void Initialize(CardSO card)
     {
+        Debug.Log($"[CardUI] Initialize called for card: {card?.cardName}");
         cardData = card;
+        
+        // Debug: Check what components we have before UpdateUI
+        Debug.Log($"[CardUI] Initialize: Components check - cardImage: {cardImage != null}, nameText: {nameText != null}, descriptionText: {descriptionText != null}, energyCostText: {energyCostText != null}, powerText: {powerText != null}");
+        
         UpdateUI();
         
         // Manual test - try to trigger a click event after a short delay
@@ -128,46 +133,88 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, 
         
         if (nameText != null)
         {
+            Debug.Log($"[CardUI] UpdateUI: Setting name text to: {cardData.cardName}");
             nameText.text = cardData.cardName;
+        }
+        else
+        {
+            Debug.LogWarning($"[CardUI] UpdateUI: nameText component is null for {cardData.cardName}");
         }
             
         if (descriptionText != null)
         {
+            Debug.Log($"[CardUI] UpdateUI: Setting description text to: {cardData.description}");
             descriptionText.text = cardData.description;
+        }
+        else
+        {
+            Debug.LogWarning($"[CardUI] UpdateUI: descriptionText component is null for {cardData.cardName}");
         }
             
         if (energyCostText != null)
         {
+            Debug.Log($"[CardUI] UpdateUI: Setting energy cost text to: {cardData.energyCost}");
             energyCostText.text = cardData.energyCost.ToString();
+        }
+        else
+        {
+            Debug.LogWarning($"[CardUI] UpdateUI: energyCostText component is null for {cardData.cardName}");
         }
             
         if (powerText != null)
         {
+            Debug.Log($"[CardUI] UpdateUI: Setting power text to: {cardData.basePower}");
             powerText.text = cardData.basePower.ToString();
+        }
+        else
+        {
+            Debug.LogWarning($"[CardUI] UpdateUI: powerText component is null for {cardData.cardName}");
         }
             
         // Assign card image based on rarity if not already set
         if (cardImage != null)
         {
+            Debug.Log($"[CardUI] UpdateUI: Setting card image for {cardData.cardName}");
+            Debug.Log($"[CardUI] UpdateUI: Current icon: {cardData.icon != null}, CardImage component: {cardImage != null}");
+            
             if (cardData.icon == null)
             {
+                Debug.Log($"[CardUI] UpdateUI: No icon found, trying to assign one...");
+                
                 // Try to assign image using CardImageManager if available
                 if (CardImageManager.Instance != null)
                 {
+                    Debug.Log($"[CardUI] UpdateUI: Using CardImageManager to assign image");
                     CardImageManager.Instance.AssignCardImage(cardData);
                 }
                 else
                 {
+                    Debug.Log($"[CardUI] UpdateUI: CardImageManager not available, trying Resources fallback");
                     // Fallback: try to load image directly from Resources based on rarity
                     string imageName = GetImageNameByRarity(cardData.rarity);
+                    Debug.Log($"[CardUI] UpdateUI: Loading image from Resources: {imageName}");
                     cardData.icon = Resources.Load<Sprite>(imageName);
                 }
             }
             
             if (cardData.icon != null)
             {
+                Debug.Log($"[CardUI] UpdateUI: Setting sprite to cardImage: {cardData.icon.name}");
                 cardImage.sprite = cardData.icon;
+                Debug.Log($"[CardUI] UpdateUI: Sprite set successfully. cardImage.sprite is now: {cardImage.sprite != null}");
             }
+            else
+            {
+                Debug.LogWarning($"[CardUI] UpdateUI: Still no icon available for {cardData.cardName} after assignment attempt");
+                
+                // CRITICAL FALLBACK: Set a colored background so cards are visible
+                Debug.Log($"[CardUI] UpdateUI: Setting fallback colored background for {cardData.cardName}");
+                cardImage.color = GetFallbackColor(cardData.rarity);
+            }
+        }
+        else
+        {
+            Debug.LogError($"[CardUI] UpdateUI: cardImage component is null for {cardData.cardName}!");
         }
             
         // TODO: Set type icon based on card type
@@ -206,27 +253,29 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, 
             Debug.Log($"[CardUI] Ignoring click for {cardData?.cardName} because dragging is active");
         }
     }
-    
-    // Add additional pointer event handlers for better click detection
+
+    // Simplified pointer event handlers to avoid conflicts
     public void OnPointerDown(PointerEventData eventData)
     {
+        if (eventData == null) return;
+        
         Debug.Log($"[CardUI] OnPointerDown called for {cardData?.cardName}");
-        // This can help with click detection
+        // Don't set isDragging here - let OnBeginDrag handle it
+        // Just ensure we're ready for potential drag
     }
-    
+
     public void OnPointerUp(PointerEventData eventData)
     {
+        if (eventData == null) return;
+        
         Debug.Log($"[CardUI] OnPointerUp called for {cardData?.cardName} - isDragging: {isDragging}");
         
-        // If we're currently dragging, don't interfere with the drag operation
-        // The OnEndDrag will handle the drop logic
-        if (isDragging)
+        // Only handle pointer up if we're not dragging
+        if (!isDragging)
         {
-            Debug.Log($"[CardUI] OnPointerUp called during drag, ignoring to avoid interference");
-            return;
+            // This can help with click detection when not dragging
+            Debug.Log($"[CardUI] Processing pointer up for {cardData?.cardName} (not dragging)");
         }
-        
-        // This can help with click detection when not dragging
     }
     
     public void OnPointerEnter(PointerEventData eventData)
@@ -241,8 +290,21 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, 
     
     public void OnBeginDrag(PointerEventData eventData)
     {
+        if (eventData == null)
+        {
+            Debug.LogWarning("[CardUI] OnBeginDrag called with null eventData!");
+            return;
+        }
+        
+        if (isDragging)
+        {
+            Debug.LogWarning($"[CardUI] OnBeginDrag called but already dragging {cardData?.cardName}!");
+            return;
+        }
+        
         Debug.Log($"[CardUI] OnBeginDrag called for {cardData?.cardName} - eventData: {eventData != null}");
         
+        // Set dragging state immediately
         isDragging = true;
         
         // Calculate drag offset from card center to mouse position
@@ -254,6 +316,7 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, 
             if (camera == null)
             {
                 Debug.LogError("[CardUI] No camera found for drag operations!");
+                isDragging = false; // Reset state on error
                 return;
             }
         }
@@ -264,7 +327,10 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, 
         Debug.Log($"[CardUI] Drag offset calculated: {dragOffset}");
         
         // Visual feedback for drag start
-        canvasGroup.alpha = 0.8f;
+        if (canvasGroup != null)
+        {
+            canvasGroup.alpha = 0.8f;
+        }
         transform.localScale = originalScale * dragScale;
         
         // Bring card to front during drag
@@ -323,18 +389,28 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, 
     
     public void OnEndDrag(PointerEventData eventData)
     {
+        if (eventData == null)
+        {
+            Debug.LogWarning("[CardUI] OnEndDrag called with null eventData!");
+            return;
+        }
+        
         Debug.Log($"[CardUI] OnEndDrag called for {cardData?.cardName} - eventData: {eventData != null}");
         
         if (!isDragging) 
         {
-            Debug.LogWarning("[CardUI] OnEndDrag called but not dragging!");
+            Debug.LogWarning($"[CardUI] OnEndDrag called but not dragging!");
             return;
         }
         
+        // Reset dragging state
         isDragging = false;
         
         // Reset visual state
-        canvasGroup.alpha = 1f;
+        if (canvasGroup != null)
+        {
+            canvasGroup.alpha = 1f;
+        }
         transform.localScale = originalScale;
         
         // Notify listeners
@@ -400,6 +476,25 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, 
                 return "card_rare"; // Use rare image for mythic as fallback
             default:
                 return "card_common"; // Default fallback
+        }
+    }
+    
+    private Color GetFallbackColor(Rarity rarity)
+    {
+        switch (rarity)
+        {
+            case Rarity.Common:
+                return new Color(0.8f, 0.8f, 0.8f, 1f); // Light gray
+            case Rarity.Uncommon:
+                return new Color(0.2f, 0.8f, 0.2f, 1f); // Green
+            case Rarity.Rare:
+                return new Color(0.2f, 0.2f, 0.8f, 1f); // Blue
+            case Rarity.Epic:
+                return new Color(0.8f, 0.2f, 0.8f, 1f); // Purple
+            case Rarity.Mythic:
+                return new Color(1f, 0.8f, 0.2f, 1f); // Gold
+            default:
+                return new Color(0.8f, 0.8f, 0.8f, 1f); // Light gray
         }
     }
 } 

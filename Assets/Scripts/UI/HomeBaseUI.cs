@@ -83,7 +83,34 @@ public class HomeBaseUI : MonoBehaviour
         // Load saved progress if available
         LoadSavedProgress();
         
+        // Force refresh deck display after initialization
+        StartCoroutine(RefreshDeckAfterInitialization());
+        
         Debug.Log("[HomeBaseUI] Initialization complete.");
+    }
+    
+    private IEnumerator RefreshDeckAfterInitialization()
+    {
+        // Wait for managers to be ready
+        int maxWaitFrames = 100; // Wait up to 100 frames (about 2 seconds)
+        int waitCount = 0;
+        
+        while (waitCount < maxWaitFrames)
+        {
+            if (PlayerDeckManager.Instance != null && 
+                PlayerDeckManager.Instance.GetCurrentDeck() != null &&
+                PlayerDeckManager.Instance.GetCurrentDeck().Count > 0)
+            {
+                Debug.Log("[HomeBaseUI] Managers are ready, refreshing deck display...");
+                ForceRefreshDeckDisplay();
+                yield break;
+            }
+            
+            waitCount++;
+            yield return null;
+        }
+        
+        Debug.LogWarning("[HomeBaseUI] Timed out waiting for managers to be ready for deck refresh");
     }
     
     private void ValidateReferences()
@@ -261,6 +288,15 @@ public class HomeBaseUI : MonoBehaviour
                 return;
             }
 
+            int childCount = container.childCount;
+            Debug.Log($"[HomeBaseUI] ClearContainer: Starting to clear {container.name}, current childCount: {childCount}");
+            
+            if (childCount == 0)
+            {
+                Debug.Log($"[HomeBaseUI] ClearContainer: {container.name} already empty, nothing to clear");
+                return;
+            }
+
             // Create a list of children to destroy
             List<GameObject> childrenToDestroy = new List<GameObject>();
             for (int i = 0; i < container.childCount; i++)
@@ -269,6 +305,7 @@ public class HomeBaseUI : MonoBehaviour
                 if (child != null)
                 {
                     childrenToDestroy.Add(child.gameObject);
+                    Debug.Log($"[HomeBaseUI] ClearContainer: Marking child {i} for destruction: {child.name}");
                 }
             }
 
@@ -277,8 +314,32 @@ public class HomeBaseUI : MonoBehaviour
             {
                 if (child != null)
                 {
-                    Destroy(child);
+                    Debug.Log($"[HomeBaseUI] ClearContainer: Destroying child: {child.name}");
+                    DestroyImmediate(child);
                 }
+            }
+            
+            // Force a frame update to ensure destruction is processed
+            Canvas.ForceUpdateCanvases();
+            
+            int remainingChildren = container.childCount;
+            Debug.Log($"[HomeBaseUI] ClearContainer: Finished clearing {container.name}, remaining children: {remainingChildren}");
+            
+            if (remainingChildren > 0)
+            {
+                Debug.LogWarning($"[HomeBaseUI] ClearContainer: {container.name} still has {remainingChildren} children after clearing!");
+                // Try to force destroy any remaining children
+                for (int i = container.childCount - 1; i >= 0; i--)
+                {
+                    Transform remainingChild = container.GetChild(i);
+                    if (remainingChild != null)
+                    {
+                        Debug.LogWarning($"[HomeBaseUI] ClearContainer: Force destroying remaining child: {remainingChild.name}");
+                        DestroyImmediate(remainingChild.gameObject);
+                    }
+                }
+                Canvas.ForceUpdateCanvases();
+                Debug.Log($"[HomeBaseUI] ClearContainer: After force destroy, {container.name} childCount: {container.childCount}");
             }
         }
         catch (System.Exception e)
@@ -291,17 +352,31 @@ public class HomeBaseUI : MonoBehaviour
     {
         try
         {
-            if (container == null) return;
+            if (container == null) 
+            {
+                Debug.LogError($"[HomeBaseUI] SetupContainerLayout: Container is null for {containerName}");
+                return;
+            }
+            
             RectTransform rectTransform = container.GetComponent<RectTransform>();
-            if (rectTransform == null) return;
+            if (rectTransform == null) 
+            {
+                Debug.LogError($"[HomeBaseUI] SetupContainerLayout: RectTransform is null for {containerName}");
+                return;
+            }
 
             // Set your new card size here!
             Vector2 cardSize = new Vector2(300, 400); // <-- Update to match your prefab
             Vector2 cardSpacing = new Vector2(20, 20); // Optional: increase for more space
 
             GridLayoutGroup grid = container.GetComponent<GridLayoutGroup>();
-            if (grid == null) grid = container.gameObject.AddComponent<GridLayoutGroup>();
+            if (grid == null) 
+            {
+                Debug.Log($"[HomeBaseUI] SetupContainerLayout: Adding GridLayoutGroup to {containerName}");
+                grid = container.gameObject.AddComponent<GridLayoutGroup>();
+            }
 
+            // Apply the new settings
             grid.cellSize = cardSize;
             grid.spacing = cardSpacing;
             grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
@@ -309,13 +384,24 @@ public class HomeBaseUI : MonoBehaviour
             grid.childAlignment = TextAnchor.UpperLeft;
             grid.constraint = GridLayoutGroup.Constraint.FixedRowCount;
             grid.constraintCount = 1;
+            
+            // Ensure GridLayoutGroup is enabled
+            grid.enabled = true;
 
             rectTransform.localScale = Vector3.one;
 
-            // CRITICAL: Ensure the container doesn't block pointer events
+            // CRITICAL: Ensure the container doesn't block pointer events AND is visible
             var containerImage = container.GetComponent<Image>();
             if (containerImage != null)
             {
+                // CRITICAL FIX: The DeckContainer has alpha 0! Make it visible
+                if (containerImage.color.a == 0)
+                {
+                    Debug.Log($"[HomeBaseUI] SetupContainerLayout: FIXED - {containerName} container had alpha 0, now visible");
+                    containerImage.color = new Color(containerImage.color.r, containerImage.color.g, containerImage.color.b, 1f);
+                    Debug.Log($"[HomeBaseUI] SetupContainerLayout: Fixed {containerName} container alpha to: {containerImage.color.a}");
+                }
+                
                 // Only disable raycast if the container doesn't need to receive events
                 if (containerName == "Deck" || containerName == "Hand")
                 {
@@ -330,7 +416,9 @@ public class HomeBaseUI : MonoBehaviour
                 rectTransform.anchorMax = new Vector2(1, 1);
                 rectTransform.pivot = new Vector2(0.5f, 1);
                 rectTransform.anchoredPosition = new Vector2(0, -100); // Move down from top (adjust as needed)
-                rectTransform.sizeDelta = new Vector2(0, cardSize.y + 40); // Height for one row + some margin
+                // Don't set width to 0 - let it expand based on content
+                // The actual width will be calculated in DisplayDeck() based on card count
+                rectTransform.sizeDelta = new Vector2(cardSize.x + 40, cardSize.y + 40);
             }
             else // Hand
             {
@@ -341,10 +429,264 @@ public class HomeBaseUI : MonoBehaviour
                 rectTransform.anchoredPosition = Vector2.zero;
                 rectTransform.sizeDelta = new Vector2(0, cardSize.y + 40);
             }
+            
+            // Debug: Log the actual settings after setup
+            Debug.Log($"[HomeBaseUI] SetupContainerLayout: {containerName} GridLayout settings - CellSize: {grid.cellSize}, Spacing: {grid.spacing}, Constraint: {grid.constraint}, ConstraintCount: {grid.constraintCount}, Enabled: {grid.enabled}");
+            Debug.Log($"[HomeBaseUI] SetupContainerLayout: {containerName} RectTransform - AnchoredPosition: {rectTransform.anchoredPosition}, SizeDelta: {rectTransform.sizeDelta}, LocalScale: {rectTransform.localScale}");
+            
+            // Final check: ensure GridLayoutGroup is enabled
+            if (!grid.enabled)
+            {
+                Debug.LogError($"[HomeBaseUI] SetupContainerLayout: {containerName} GridLayoutGroup is disabled after setup! This is a critical error.");
+            }
+            else
+            {
+                Debug.Log($"[HomeBaseUI] SetupContainerLayout: {containerName} GridLayoutGroup is properly enabled");
+            }
+            
+            // Force the GridLayoutGroup to process its layout
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rectTransform);
+            
+            // Additional validation: check if GridLayoutGroup is still enabled after layout rebuild
+            if (!grid.enabled)
+            {
+                Debug.LogError($"[HomeBaseUI] SetupContainerLayout: {containerName} GridLayoutGroup became disabled after layout rebuild! This is a critical error.");
+            }
+            
+            // Final validation: ensure GridLayoutGroup is properly configured and enabled
+            Debug.Log($"[HomeBaseUI] SetupContainerLayout: {containerName} Final validation - GridLayoutGroup enabled: {grid.enabled}, cellSize: {grid.cellSize}, spacing: {grid.spacing}");
         }
         catch (System.Exception e)
         {
             Debug.LogError($"[HomeBaseUI] Error in SetupContainerLayout for {containerName}: {e.Message}\n{e.StackTrace}");
+        }
+    }
+    
+    private void ValidateAndFixGridLayoutGroup(Transform container, string containerName)
+    {
+        try
+        {
+            if (container == null) return;
+            
+            var gridLayout = container.GetComponent<GridLayoutGroup>();
+            if (gridLayout == null)
+            {
+                Debug.LogError($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} missing GridLayoutGroup component!");
+                return;
+            }
+            
+            // Check if the GridLayoutGroup settings match our intended configuration
+            Vector2 intendedCellSize = new Vector2(300, 400);
+            Vector2 intendedSpacing = new Vector2(20, 20);
+            
+            bool needsUpdate = false;
+            
+            if (gridLayout.cellSize != intendedCellSize)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} cellSize mismatch - Current: {gridLayout.cellSize}, Intended: {intendedCellSize}");
+                gridLayout.cellSize = intendedCellSize;
+                needsUpdate = true;
+            }
+            
+            if (gridLayout.spacing != intendedSpacing)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} spacing mismatch - Current: {gridLayout.spacing}, Intended: {intendedSpacing}");
+                gridLayout.spacing = intendedSpacing;
+                needsUpdate = true;
+            }
+            
+            // Check and fix padding to ensure cards aren't positioned outside visible area
+            RectOffset intendedPadding = new RectOffset(10, 10, 10, 10);
+            if (gridLayout.padding.left != intendedPadding.left || 
+                gridLayout.padding.right != intendedPadding.right || 
+                gridLayout.padding.top != intendedPadding.top || 
+                gridLayout.padding.bottom != intendedPadding.bottom)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} padding mismatch - Current: {gridLayout.padding}, Intended: {intendedPadding}");
+                gridLayout.padding = intendedPadding;
+                needsUpdate = true;
+            }
+            
+            if (containerName == "Deck" && gridLayout.constraint != GridLayoutGroup.Constraint.FixedRowCount)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} constraint mismatch - Current: {gridLayout.constraint}, Intended: FixedRowCount");
+                gridLayout.constraint = GridLayoutGroup.Constraint.FixedRowCount;
+                gridLayout.constraintCount = 1;
+                needsUpdate = true;
+            }
+            else if (containerName == "Hand" && gridLayout.constraint != GridLayoutGroup.Constraint.FixedRowCount)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} constraint mismatch - Current: {gridLayout.constraint}, Intended: FixedRowCount");
+                gridLayout.constraint = GridLayoutGroup.Constraint.FixedRowCount;
+                gridLayout.constraintCount = 1;
+                needsUpdate = true;
+            }
+            
+            // Ensure constraintCount is 1 for single row layout
+            if (gridLayout.constraintCount != 1)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} constraintCount mismatch - Current: {gridLayout.constraintCount}, Intended: 1");
+                gridLayout.constraintCount = 1;
+                needsUpdate = true;
+            }
+            
+            // Note: childControlWidth, childControlHeight, childForceExpandWidth, and childForceExpandHeight
+            // are properties of LayoutGroup, not GridLayoutGroup specifically in Unity.
+            // GridLayoutGroup inherits from LayoutGroup, so these properties should be available,
+            // but they might not be accessible in all Unity versions. Removing for compatibility.
+            
+            // Ensure proper start corner and axis for horizontal layout
+            if (gridLayout.startCorner != GridLayoutGroup.Corner.UpperLeft)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} startCorner mismatch - Current: {gridLayout.startCorner}, Intended: UpperLeft");
+                gridLayout.startCorner = GridLayoutGroup.Corner.UpperLeft;
+                needsUpdate = true;
+            }
+            
+            if (gridLayout.startAxis != GridLayoutGroup.Axis.Horizontal)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} startAxis mismatch - Current: {gridLayout.startAxis}, Intended: Horizontal");
+                gridLayout.startAxis = GridLayoutGroup.Axis.Horizontal;
+                needsUpdate = true;
+            }
+            
+            // Ensure proper child alignment for horizontal layout
+            if (gridLayout.childAlignment != TextAnchor.UpperLeft)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} childAlignment mismatch - Current: {gridLayout.childAlignment}, Intended: UpperLeft");
+                gridLayout.childAlignment = TextAnchor.UpperLeft;
+                needsUpdate = true;
+            }
+            
+            if (needsUpdate)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: Updated {containerName} GridLayoutGroup settings");
+                // Force the layout to update
+                LayoutRebuilder.ForceRebuildLayoutImmediate(container.GetComponent<RectTransform>());
+            }
+            else
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} GridLayoutGroup settings are correct");
+            }
+            
+            // Always ensure the GridLayoutGroup is enabled and force a layout update
+            if (!gridLayout.enabled)
+            {
+                Debug.LogWarning($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} GridLayoutGroup was disabled! Enabling it...");
+                gridLayout.enabled = true;
+            }
+            
+            // Force the GridLayoutGroup to process its layout
+            gridLayout.enabled = false;
+            gridLayout.enabled = true;
+            
+            // Ensure useGUILayout is enabled for proper layout processing
+            if (!gridLayout.useGUILayout)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} useGUILayout mismatch - Current: {gridLayout.useGUILayout}, Intended: true");
+                gridLayout.useGUILayout = true;
+            }
+            
+            LayoutRebuilder.ForceRebuildLayoutImmediate(container.GetComponent<RectTransform>());
+            
+            // Final check: ensure GridLayoutGroup is enabled
+            if (!gridLayout.enabled)
+            {
+                Debug.LogError($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} GridLayoutGroup is still disabled after validation! This is a critical error.");
+            }
+            else
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} GridLayoutGroup is properly enabled and configured");
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[HomeBaseUI] Error in ValidateAndFixGridLayoutGroup for {containerName}: {e.Message}\n{e.StackTrace}");
+        }
+    }
+    
+    private void ValidateAndFixScrollRect(Transform container, string containerName)
+    {
+        try
+        {
+            if (container == null) return;
+            
+            // Find the ScrollRect in the parent hierarchy
+            var scrollRect = container.GetComponentInParent<ScrollRect>();
+            if (scrollRect == null)
+            {
+                Debug.LogWarning($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} has no ScrollRect parent");
+                return;
+            }
+            
+            bool needsUpdate = false;
+            
+            // Ensure horizontal scrolling is enabled for deck
+            if (containerName == "Deck" && !scrollRect.horizontal)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} enabling horizontal scrolling");
+                scrollRect.horizontal = true;
+                needsUpdate = true;
+            }
+            
+            // Ensure vertical scrolling is disabled for deck (we want horizontal)
+            if (containerName == "Deck" && scrollRect.vertical)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} disabling vertical scrolling");
+                scrollRect.vertical = false;
+                needsUpdate = true;
+            }
+            
+            // Check if the content reference is correct
+            if (scrollRect.content == null)
+            {
+                Debug.LogError($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} ScrollRect has no content reference!");
+                return;
+            }
+            
+            // Ensure the content size is properly set
+            var contentRect = scrollRect.content;
+            var gridLayout = container.GetComponent<GridLayoutGroup>();
+            if (gridLayout != null && contentRect != null)
+            {
+                // Calculate the required content width
+                int childCount = container.childCount;
+                
+                // Only calculate width if there are children
+                if (childCount > 0)
+                {
+                    float requiredWidth = (childCount * gridLayout.cellSize.x) + 
+                                        ((childCount - 1) * gridLayout.spacing.x) + 
+                                        gridLayout.padding.left + gridLayout.padding.right;
+                    
+                    if (Mathf.Abs(contentRect.sizeDelta.x - requiredWidth) > 1f)
+                    {
+                        Debug.Log($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} updating content width from {contentRect.sizeDelta.x} to {requiredWidth}");
+                        contentRect.sizeDelta = new Vector2(requiredWidth, contentRect.sizeDelta.y);
+                        needsUpdate = true;
+                    }
+                }
+                else
+                {
+                    Debug.Log($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} has no children, skipping width calculation");
+                }
+            }
+            
+            if (needsUpdate)
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixScrollRect: Updated {containerName} ScrollRect settings");
+                // Force the layout to update
+                Canvas.ForceUpdateCanvases();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(scrollRect.GetComponent<RectTransform>());
+            }
+            else
+            {
+                Debug.Log($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} ScrollRect settings are correct");
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[HomeBaseUI] Error in ValidateAndFixScrollRect for {containerName}: {e.Message}\n{e.StackTrace}");
         }
     }
     
@@ -436,7 +778,7 @@ public class HomeBaseUI : MonoBehaviour
         if (requirementText != null)
         {
             int selectedCount = selectedHand.Count;
-            int requiredCount = 5; // Fixed: Changed from 4 to 5 to match ConfirmStartingHand
+            int requiredCount = 5; // Fixed: Changed from 4 to 5 to match starting hand requirement
             
             Debug.Log($"[HomeBaseUI] UpdateRequirementText: selectedCount={selectedCount}, requiredCount={requiredCount}, hasConfirmedStartingHand={hasConfirmedStartingHand}");
             Debug.Log($"[HomeBaseUI] selectedHand contents: {string.Join(", ", selectedHand.Select(c => c?.cardName ?? "null"))}");
@@ -547,6 +889,7 @@ public class HomeBaseUI : MonoBehaviour
             }
             
             currentDeck = PlayerDeckManager.Instance.GetCurrentDeck();
+            Debug.Log($"[HomeBaseUI] LoadPlayerDeck: Retrieved deck from PlayerDeckManager. Count: {currentDeck?.Count ?? 0}");
             
             // If the deck is still empty after initialization attempt
             if (currentDeck == null || currentDeck.Count == 0)
@@ -557,10 +900,13 @@ public class HomeBaseUI : MonoBehaviour
             
             if (currentDeck != null && currentDeck.Count > 0)
             {
+                Debug.Log($"[HomeBaseUI] LoadPlayerDeck: Deck loaded successfully with {currentDeck.Count} cards. Proceeding to display...");
+                
                 // Sync local lists with PlayerDeckManager
                 if (PlayerDeckManager.Instance != null)
                 {
                     selectedHand = new List<CardSO>(PlayerDeckManager.Instance.GetCurrentHand());
+                    Debug.Log($"[HomeBaseUI] LoadPlayerDeck: Hand synced with {selectedHand.Count} cards");
                 }
                 
                 DisplayDeck();
@@ -592,15 +938,57 @@ public class HomeBaseUI : MonoBehaviour
 
         ClearContainer(deckContainer);
         
-        // Get the current deck from PlayerDeckManager
-        if (PlayerDeckManager.Instance != null)
+        // Verify GridLayoutGroup is enabled before adding cards
+        var gridLayout = deckContainer.GetComponent<GridLayoutGroup>();
+        if (gridLayout != null)
         {
-            currentDeck = PlayerDeckManager.Instance.GetCurrentDeck();
+            if (!gridLayout.enabled)
+            {
+                Debug.LogWarning("[HomeBaseUI] DisplayDeck: GridLayoutGroup was disabled! Enabling it...");
+                gridLayout.enabled = true;
+            }
+            Debug.Log($"[HomeBaseUI] DisplayDeck: GridLayoutGroup enabled: {gridLayout.enabled}, cellSize: {gridLayout.cellSize}, spacing: {gridLayout.spacing}, padding: {gridLayout.padding}");
+            
+            // Check Canvas hierarchy
+            var canvas = deckContainer.GetComponentInParent<Canvas>();
+            if (canvas != null)
+            {
+                Debug.Log($"[HomeBaseUI] DisplayDeck: Canvas found - renderMode: {canvas.renderMode}, sortOrder: {canvas.sortingOrder}");
+            }
+            
+            // Check for CanvasGroup that might be affecting visibility
+            var canvasGroup = deckContainer.GetComponent<CanvasGroup>();
+            if (canvasGroup != null)
+            {
+                Debug.Log($"[HomeBaseUI] DisplayDeck: CanvasGroup found - alpha: {canvasGroup.alpha}, interactable: {canvasGroup.interactable}, blocksRaycasts: {canvasGroup.blocksRaycasts}");
+            }
+            
+            // CRITICAL DEBUG: Check ScrollRect viewport and content positioning
+            var scrollRect = deckContainer.GetComponentInParent<ScrollRect>();
+            if (scrollRect != null)
+            {
+                var viewport = scrollRect.viewport;
+                var content = scrollRect.content;
+                
+                Debug.Log($"[HomeBaseUI] DisplayDeck: ScrollRect found");
+                Debug.Log($"[HomeBaseUI] DisplayDeck: Viewport - Position: {viewport?.anchoredPosition}, Size: {viewport?.sizeDelta}, WorldCorners: {GetWorldCorners(viewport)}");
+                Debug.Log($"[HomeBaseUI] DisplayDeck: Content (DeckContainer) - Position: {content?.anchoredPosition}, Size: {content?.sizeDelta}, WorldCorners: {GetWorldCorners(content)}");
+                Debug.Log($"[HomeBaseUI] DisplayDeck: DeckContainer RectTransform - Position: {deckContainer.GetComponent<RectTransform>()?.anchoredPosition}, Size: {deckContainer.GetComponent<RectTransform>()?.sizeDelta}");
+            }
+        }
+        else
+        {
+            Debug.LogError("[HomeBaseUI] DisplayDeck: No GridLayoutGroup found on deckContainer!");
         }
         
+        // Use the currentDeck that was already loaded, don't overwrite it
+        // This prevents race conditions where the deck might be empty when DisplayDeck is called
+        
         // Display current deck
-        if (currentDeck != null)
+        if (currentDeck != null && currentDeck.Count > 0)
         {
+            Debug.Log($"[HomeBaseUI] DisplayDeck: Displaying {currentDeck.Count} cards");
+            
             foreach (var card in currentDeck)
             {
                 if (card != null)
@@ -608,6 +996,73 @@ public class HomeBaseUI : MonoBehaviour
                     CreateCardUI(card, deckContainer);
                 }
             }
+            
+            // Debug: Check how many children the deck container actually has after creating cards
+            int actualChildCount = deckContainer.childCount;
+            Debug.Log($"[HomeBaseUI] DisplayDeck: After creating {currentDeck.Count} cards, deckContainer.childCount = {actualChildCount}");
+            
+            // Debug: List all children to see what's actually in the container
+            for (int i = 0; i < actualChildCount; i++)
+            {
+                var child = deckContainer.GetChild(i);
+                if (child != null)
+                {
+                    var rectTransform = child.GetComponent<RectTransform>();
+                    Debug.Log($"[HomeBaseUI] DisplayDeck: Child {i}: {child.name}, Active: {child.gameObject.activeInHierarchy}, Layer: {child.gameObject.layer}, Position: {rectTransform?.localPosition}, AnchoredPosition: {rectTransform?.anchoredPosition}");
+                }
+            }
+            
+            // CRITICAL FIX: Force layout update and recalculate content size
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(deckContainer.GetComponent<RectTransform>());
+            
+            // Debug: Check positions after layout rebuild
+            Debug.Log("[HomeBaseUI] DisplayDeck: After layout rebuild, checking card positions...");
+            for (int i = 0; i < deckContainer.childCount; i++)
+            {
+                var child = deckContainer.GetChild(i);
+                if (child != null)
+                {
+                    var rectTransform = child.GetComponent<RectTransform>();
+                    Debug.Log($"[HomeBaseUI] DisplayDeck: After rebuild - Child {i}: {child.name}, LocalPosition: {rectTransform?.localPosition}, AnchoredPosition: {rectTransform?.anchoredPosition}");
+                }
+            }
+            
+            // Update the scroll view's content size to accommodate all cards
+            var scrollRect = deckContainer.GetComponentInParent<ScrollRect>();
+            if (scrollRect != null && scrollRect.content != null)
+            {
+                var contentRect = scrollRect.content;
+                var deckGridLayout = deckContainer.GetComponent<GridLayoutGroup>();
+                if (deckGridLayout != null)
+                {
+                    // Calculate required width for all cards
+                    float totalWidth = (currentDeck.Count * deckGridLayout.cellSize.x) + 
+                                     ((currentDeck.Count - 1) * deckGridLayout.spacing.x) + 
+                                     deckGridLayout.padding.left + deckGridLayout.padding.right;
+                    
+                    Debug.Log($"[HomeBaseUI] DisplayDeck: Calculated totalWidth: {totalWidth} (cards: {currentDeck.Count}, cellSize.x: {deckGridLayout.cellSize.x}, spacing.x: {deckGridLayout.spacing.x}, padding: {deckGridLayout.padding.left + deckGridLayout.padding.right})");
+                    Debug.Log($"[HomeBaseUI] DisplayDeck: Content size before: {contentRect.sizeDelta}, after: new Vector2({totalWidth}, {contentRect.sizeDelta.y})");
+                    
+                    // Set content size to accommodate all cards
+                    contentRect.sizeDelta = new Vector2(totalWidth, contentRect.sizeDelta.y);
+                    
+                    // Force the GridLayoutGroup to recalculate its layout
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(deckContainer.GetComponent<RectTransform>());
+                }
+            }
+            
+            // Now that cards are added, validate and fix the layout
+            ValidateAndFixGridLayoutGroup(deckContainer, "Deck");
+            ValidateAndFixScrollRect(deckContainer, "Deck");
+            
+            // CRITICAL FIX: Ensure ScrollRect and DeckContainer are properly positioned
+            FixScrollRectConfiguration();
+            FixDeckContainerPositioning();
+        }
+        else
+        {
+            Debug.LogWarning($"[HomeBaseUI] DisplayDeck: currentDeck is null or empty. Count: {currentDeck?.Count ?? 0}");
         }
         
         UpdateDeckCount();
@@ -653,6 +1108,9 @@ public class HomeBaseUI : MonoBehaviour
             {
                 Debug.LogError("[HomeBaseUI] PlayerDeckManager.Instance is null!");
             }
+            
+            // Now that cards are added, validate and fix the layout
+            ValidateAndFixGridLayoutGroup(handContainer, "Hand");
         }
         catch (System.Exception e)
         {
@@ -751,16 +1209,28 @@ public class HomeBaseUI : MonoBehaviour
                 return;
             }
 
+            Debug.Log($"[HomeBaseUI] CreateCardUI: Creating card '{card.cardName}' in parent '{parent.name}'");
+            
             GameObject cardObj = Instantiate(cardPrefab, parent);
             if (cardObj != null)
             {
-                CardUI cardUI = cardObj.GetComponent<CardUI>();
-                if (cardUI != null)
-                {
-                    cardUI.Initialize(card);
-                    cardUI.OnCardSelected += HandleCardSelection;
-                    cardUI.OnCardDragStarted += HandleCardDragStarted;
-                    cardUI.OnCardDragEnded += HandleCardDragEnded;
+                Debug.Log($"[HomeBaseUI] CreateCardUI: Card GameObject '{cardObj.name}' instantiated successfully");
+                
+                                    CardUI cardUI = cardObj.GetComponent<CardUI>();
+                    if (cardUI != null)
+                    {
+                        // CRITICAL DEBUG: Check card data and components before initialization
+                        Debug.Log($"[HomeBaseUI] CreateCardUI: Card data - Name: '{card.cardName}', Description: '{card.description}', Icon: {card.icon != null}, EnergyCost: {card.energyCost}, Power: {card.basePower}");
+                        
+                        // Check if CardUI components are properly assigned
+                        var cardImage = cardUI.GetComponent<Image>();
+                        var nameText = cardUI.GetComponentInChildren<TextMeshProUGUI>();
+                        Debug.Log($"[HomeBaseUI] CreateCardUI: CardUI components - CardImage: {cardImage != null}, NameText: {nameText != null}");
+                        
+                        cardUI.Initialize(card);
+                        cardUI.OnCardSelected += HandleCardSelection;
+                        cardUI.OnCardDragStarted += HandleCardDragStarted;
+                        cardUI.OnCardDragEnded += HandleCardDragEnded;
                     
                     // CRITICAL: Ensure the card can receive pointer events
                     var image = cardUI.GetComponent<Image>();
@@ -785,6 +1255,14 @@ public class HomeBaseUI : MonoBehaviour
                     {
                         Debug.LogError($"[HomeBaseUI] Card {card.cardName} missing RectTransform component!");
                     }
+                    else
+                    {
+                        // CRITICAL: Ensure the card's RectTransform is properly configured
+                        ConfigureCardRectTransform(rectTransform, parent);
+                        
+                        // Debug: Log the card's position after creation
+                        Debug.Log($"[HomeBaseUI] CreateCardUI: Card '{card.cardName}' created successfully. Position - LocalPosition: {rectTransform.localPosition}, AnchoredPosition: {rectTransform.anchoredPosition}, SizeDelta: {rectTransform.sizeDelta}");
+                    }
                     
                     // Ensure the card is active and visible
                     if (!cardObj.activeInHierarchy)
@@ -797,6 +1275,8 @@ public class HomeBaseUI : MonoBehaviour
                     {
                         cardObj.layer = 5;
                     }
+                    
+                    Debug.Log($"[HomeBaseUI] CreateCardUI: Card '{card.cardName}' created and configured successfully");
                 }
                 else
                 {
@@ -811,6 +1291,196 @@ public class HomeBaseUI : MonoBehaviour
         catch (System.Exception e)
         {
             Debug.LogError($"[HomeBaseUI] Error in CreateCardUI: {e.Message}\n{e.StackTrace}");
+        }
+    }
+    
+    private void ConfigureCardRectTransform(RectTransform cardRectTransform, Transform parent)
+    {
+        try
+        {
+            if (cardRectTransform == null || parent == null) return;
+            
+            // Get the GridLayoutGroup from the parent to understand the intended layout
+            var gridLayout = parent.GetComponent<GridLayoutGroup>();
+            if (gridLayout != null)
+            {
+                // Ensure the GridLayoutGroup is enabled
+                if (!gridLayout.enabled)
+                {
+                    Debug.LogWarning($"[HomeBaseUI] ConfigureCardRectTransform: GridLayoutGroup on {parent.name} is disabled! Enabling it...");
+                    gridLayout.enabled = true;
+                }
+                
+                // Ensure the card size matches the GridLayoutGroup's cellSize
+                cardRectTransform.sizeDelta = gridLayout.cellSize;
+                
+                // Don't set localPosition - let GridLayoutGroup handle positioning completely
+                // cardRectTransform.localPosition = Vector3.zero; // REMOVED
+                
+                // Ensure proper anchoring for GridLayoutGroup
+                cardRectTransform.anchorMin = new Vector2(0, 0);
+                cardRectTransform.anchorMax = new Vector2(0, 0);
+                cardRectTransform.pivot = new Vector2(0.5f, 0.5f);
+                
+                Debug.Log($"[HomeBaseUI] ConfigureCardRectTransform: Configured card '{cardRectTransform.name}' with size {cardRectTransform.sizeDelta}, GridLayoutGroup enabled: {gridLayout.enabled}, Initial anchoredPosition: {cardRectTransform.anchoredPosition}");
+            }
+            else
+            {
+                Debug.LogWarning($"[HomeBaseUI] ConfigureCardRectTransform: Parent '{parent.name}' has no GridLayoutGroup, using default card size");
+                // Fallback to default size if no GridLayoutGroup
+                cardRectTransform.sizeDelta = new Vector2(300, 400);
+                cardRectTransform.localPosition = Vector3.zero;
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[HomeBaseUI] Error in ConfigureCardRectTransform: {e.Message}\n{e.StackTrace}");
+        }
+    }
+    
+    private string GetWorldCorners(RectTransform rectTransform)
+    {
+        if (rectTransform == null) return "null";
+        
+        Vector3[] corners = new Vector3[4];
+        rectTransform.GetWorldCorners(corners);
+        return $"[{corners[0]}, {corners[1]}, {corners[2]}, {corners[3]}]";
+    }
+    
+    private void FixScrollRectConfiguration()
+    {
+        try
+        {
+            if (deckContainer == null) return;
+            
+            var scrollRect = deckContainer.GetComponentInParent<ScrollRect>();
+            if (scrollRect == null)
+            {
+                Debug.LogError("[HomeBaseUI] FixScrollRectConfiguration: No ScrollRect found!");
+                return;
+            }
+            
+            var scrollRectTransform = scrollRect.GetComponent<RectTransform>();
+            var viewport = scrollRect.viewport;
+            
+            if (scrollRectTransform == null || viewport == null)
+            {
+                Debug.LogError("[HomeBaseUI] FixScrollRectConfiguration: Missing ScrollRect RectTransform or viewport!");
+                return;
+            }
+            
+            Debug.Log($"[HomeBaseUI] FixScrollRectConfiguration: BEFORE - ScrollRect Position: {scrollRectTransform.anchoredPosition}, Size: {scrollRectTransform.sizeDelta}");
+            Debug.Log($"[HomeBaseUI] FixScrollRectConfiguration: BEFORE - Viewport Position: {viewport.anchoredPosition}, Size: {viewport.sizeDelta}");
+            
+            // Fix viewport positioning - should fill the ScrollRect area
+            viewport.anchorMin = Vector2.zero;
+            viewport.anchorMax = Vector2.one;
+            viewport.anchoredPosition = Vector2.zero;
+            viewport.sizeDelta = Vector2.zero; // Fill parent
+            
+            // Ensure ScrollRect is properly configured
+            scrollRect.horizontal = true;
+            scrollRect.vertical = false;
+            scrollRect.content = deckContainer.GetComponent<RectTransform>();
+            
+            // CRITICAL: Check if viewport has masking issues
+            var viewportImage = viewport.GetComponent<Image>();
+            if (viewportImage != null)
+            {
+                Debug.Log($"[HomeBaseUI] FixScrollRectConfiguration: Viewport Image - Color: {viewportImage.color}, Maskable: {viewportImage.maskable}");
+                
+                // Ensure viewport is not completely transparent
+                if (viewportImage.color.a == 0)
+                {
+                    Debug.LogWarning("[HomeBaseUI] FixScrollRectConfiguration: Viewport has alpha 0, making it slightly visible for masking...");
+                    viewportImage.color = new Color(viewportImage.color.r, viewportImage.color.g, viewportImage.color.b, 0.01f);
+                }
+            }
+            
+            Debug.Log($"[HomeBaseUI] FixScrollRectConfiguration: AFTER - ScrollRect Position: {scrollRectTransform.anchoredPosition}, Size: {scrollRectTransform.sizeDelta}");
+            Debug.Log($"[HomeBaseUI] FixScrollRectConfiguration: AFTER - Viewport Position: {viewport.anchoredPosition}, Size: {viewport.sizeDelta}");
+            
+            // Force layout update
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(scrollRectTransform);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(viewport);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[HomeBaseUI] Error in FixScrollRectConfiguration: {e.Message}\n{e.StackTrace}");
+        }
+    }
+    
+
+    
+    private void FixDeckContainerPositioning()
+    {
+        try
+        {
+            if (deckContainer == null) return;
+            
+            var scrollRect = deckContainer.GetComponentInParent<ScrollRect>();
+            if (scrollRect == null)
+            {
+                Debug.LogError("[HomeBaseUI] FixDeckContainerPositioning: No ScrollRect found!");
+                return;
+            }
+            
+            var deckRectTransform = deckContainer.GetComponent<RectTransform>();
+            var viewport = scrollRect.viewport;
+            
+            if (deckRectTransform == null || viewport == null)
+            {
+                Debug.LogError("[HomeBaseUI] FixDeckContainerPositioning: Missing RectTransform or viewport!");
+                return;
+            }
+            
+            Debug.Log($"[HomeBaseUI] FixDeckContainerPositioning: BEFORE - DeckContainer Position: {deckRectTransform.anchoredPosition}, Size: {deckRectTransform.sizeDelta}");
+            Debug.Log($"[HomeBaseUI] FixDeckContainerPositioning: BEFORE - Viewport Position: {viewport.anchoredPosition}, Size: {viewport.sizeDelta}");
+            
+            // Ensure the DeckContainer is positioned at the top-left of the viewport
+            deckRectTransform.anchorMin = new Vector2(0, 1);
+            deckRectTransform.anchorMax = new Vector2(0, 1);
+            deckRectTransform.pivot = new Vector2(0, 1);
+            deckRectTransform.anchoredPosition = Vector2.zero; // Position at top-left of viewport
+            
+            // Ensure the DeckContainer has proper size
+            var gridLayout = deckContainer.GetComponent<GridLayoutGroup>();
+            if (gridLayout != null && currentDeck != null && currentDeck.Count > 0)
+            {
+                // Calculate required width for all cards
+                float requiredWidth = (currentDeck.Count * gridLayout.cellSize.x) + 
+                                    ((currentDeck.Count - 1) * gridLayout.spacing.x) + 
+                                    gridLayout.padding.left + gridLayout.padding.right;
+                
+                float requiredHeight = gridLayout.cellSize.y + gridLayout.padding.top + gridLayout.padding.bottom;
+                
+                deckRectTransform.sizeDelta = new Vector2(requiredWidth, requiredHeight);
+                
+                Debug.Log($"[HomeBaseUI] FixDeckContainerPositioning: Set DeckContainer size to {requiredWidth} x {requiredHeight}");
+            }
+            
+            // Force layout update
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(deckRectTransform);
+            
+            Debug.Log($"[HomeBaseUI] FixDeckContainerPositioning: AFTER - DeckContainer Position: {deckRectTransform.anchoredPosition}, Size: {deckRectTransform.sizeDelta}");
+            
+            // Final check: log card positions after positioning fix
+            Debug.Log("[HomeBaseUI] FixDeckContainerPositioning: Final card positions:");
+            for (int i = 0; i < deckContainer.childCount; i++)
+            {
+                var child = deckContainer.GetChild(i);
+                if (child != null)
+                {
+                    var childRect = child.GetComponent<RectTransform>();
+                    Debug.Log($"[HomeBaseUI] FixDeckContainerPositioning: Card {i}: {child.name}, LocalPosition: {childRect?.localPosition}, AnchoredPosition: {childRect?.anchoredPosition}, WorldPosition: {child.position}");
+                }
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[HomeBaseUI] Error in FixDeckContainerPositioning: {e.Message}\n{e.StackTrace}");
         }
     }
     
@@ -1606,14 +2276,63 @@ public class HomeBaseUI : MonoBehaviour
     {
         if (deckCountText != null)
         {
-            if (PlayerDeckManager.Instance != null)
+            // Use the local currentDeck variable to maintain consistency
+            // This prevents race conditions where PlayerDeckManager might return different values
+            if (currentDeck != null)
             {
-                List<CardSO> deck = PlayerDeckManager.Instance.GetCurrentDeck();
-                deckCountText.text = $"Deck: {deck.Count} cards";
+                // Get progression information from PlayerDeckManager
+                string progressionText = "";
+                if (PlayerDeckManager.Instance != null)
+                {
+                    int currentSize = currentDeck.Count;
+                    int targetSize = PlayerDeckManager.Instance.DeckSize; // Current target deck size
+                    int maxSize = PlayerDeckManager.Instance.MaxDeckSize;
+                    int gamesPlayed = PlayerDeckManager.Instance.GamesPlayed;
+                    int threshold = 3; // deckSizeIncreaseThreshold
+                    int increaseAmount = 2; // deckSizeIncreaseAmount
+                    
+                    // Calculate next increase
+                    int gamesUntilNextIncrease = threshold - (gamesPlayed % threshold);
+                    if (gamesUntilNextIncrease == threshold) gamesUntilNextIncrease = 0;
+                    
+                    if (targetSize < maxSize)
+                    {
+                        if (gamesUntilNextIncrease == 0)
+                        {
+                            progressionText = $" (+{increaseAmount} next game)";
+                        }
+                        else
+                        {
+                            progressionText = $" (+{increaseAmount} in {gamesUntilNextIncrease} games)";
+                        }
+                    }
+                    
+                    // Show current cards vs target size vs max size
+                    int startingSize = PlayerDeckManager.Instance.StartingDeckSize;
+                    if (targetSize == maxSize)
+                    {
+                        deckCountText.text = $"Deck: {currentSize}/{maxSize} cards (Max reached)";
+                    }
+                    else if (targetSize > startingSize)
+                    {
+                        deckCountText.text = $"Deck: {currentSize}/{targetSize} cards{progressionText}";
+                    }
+                    else
+                    {
+                        deckCountText.text = $"Deck: {currentSize}/{targetSize} cards";
+                    }
+                }
+                else
+                {
+                    deckCountText.text = $"Deck: {currentDeck.Count} cards";
+                }
+                
+                Debug.Log($"[HomeBaseUI] UpdateDeckCount: Updated UI to show {currentDeck.Count} cards");
             }
             else
             {
-                deckCountText.text = $"Deck: {currentDeck.Count} cards";
+                deckCountText.text = "Deck: 0 cards";
+                Debug.LogWarning("[HomeBaseUI] UpdateDeckCount: currentDeck is null, showing 0 cards");
             }
         }
     }
@@ -2614,6 +3333,30 @@ public class HomeBaseUI : MonoBehaviour
             Debug.LogWarning("[HomeBaseUI] No cards found in deck to test!");
         }
     }
+    
+    [ContextMenu("Force Refresh Deck Display")]
+    public void ForceRefreshDeckDisplay()
+    {
+        Debug.Log("[HomeBaseUI] Force refreshing deck display...");
+        
+        if (PlayerDeckManager.Instance != null)
+        {
+            // Reload the deck from PlayerDeckManager
+            currentDeck = PlayerDeckManager.Instance.GetCurrentDeck();
+            Debug.Log($"[HomeBaseUI] ForceRefreshDeckDisplay: Reloaded deck with {currentDeck?.Count ?? 0} cards");
+            
+            // Force display the deck
+            DisplayDeck();
+            
+            // Update counts
+            UpdateDeckCount();
+            UpdateHandCount();
+        }
+        else
+        {
+            Debug.LogError("[HomeBaseUI] PlayerDeckManager.Instance is null!");
+        }
+    }
 
     private void FixParentRaycastBlocking()
     {
@@ -2894,4 +3637,6 @@ public class HomeBaseUI : MonoBehaviour
             Debug.Log("[HomeBaseUI] No saved progress found, starting fresh");
         }
     }
+
+
 } 
