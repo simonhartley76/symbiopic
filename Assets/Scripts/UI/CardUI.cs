@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using TMPro;
 using System;
 using UnityEngine.EventSystems;
+using static GameLogger;
 
 public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, IPointerUpHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
@@ -73,151 +74,85 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, 
         RectTransform rectTransform = GetComponent<RectTransform>();
         if (rectTransform == null)
         {
-            Debug.LogError("[CardUI] Missing RectTransform component!");
+            GameLogger.LogError(LogCategory.Cards, "Missing RectTransform component");
         }
-        
+
         // Remove Button component if it exists to avoid conflicts
         Button button = GetComponent<Button>();
         if (button != null)
         {
-            Debug.Log("[CardUI] Removing Button component to prevent drag conflicts");
             DestroyImmediate(button);
         }
-        
+
         // Find parent canvas and rect transform for drag calculations
         parentCanvas = GetComponentInParent<Canvas>();
         if (parentCanvas != null)
         {
             parentRectTransform = parentCanvas.GetComponent<RectTransform>();
-            Debug.Log($"[CardUI] Found parent canvas: {parentCanvas.name}");
         }
-        else
-        {
-            Debug.LogWarning("[CardUI] No parent canvas found!");
-        }
-        
-        // Ensure the GameObject is set up for pointer events
-        Debug.Log($"[CardUI] CardUI setup complete - Image: {image != null}, raycastTarget: {image.raycastTarget}, CanvasGroup: {canvasGroup != null}");
     }
     
     public void Initialize(CardSO card)
     {
-        Debug.Log($"[CardUI] Initialize called for card: {card?.cardName}");
         cardData = card;
-        
-        // Debug: Check what components we have before UpdateUI
-        Debug.Log($"[CardUI] Initialize: Components check - cardImage: {cardImage != null}, nameText: {nameText != null}, descriptionText: {descriptionText != null}, energyCostText: {energyCostText != null}, powerText: {powerText != null}");
-        
         UpdateUI();
-        
-        // Manual test - try to trigger a click event after a short delay
-        StartCoroutine(TestPointerEvents());
-    }
-    
-    private System.Collections.IEnumerator TestPointerEvents()
-    {
-        yield return new WaitForSeconds(1f);
-        // Test if the GameObject is active and has the right components
-        if (!gameObject.activeInHierarchy)
-        {
-            // Card is not active in hierarchy
-        }
     }
     
     private void UpdateUI()
     {
-        if (cardData == null) 
+        if (cardData == null)
         {
             return;
         }
-        
+
         if (nameText != null)
         {
-            Debug.Log($"[CardUI] UpdateUI: Setting name text to: {cardData.cardName}");
             nameText.text = cardData.cardName;
         }
-        else
-        {
-            Debug.LogWarning($"[CardUI] UpdateUI: nameText component is null for {cardData.cardName}");
-        }
-            
+
         if (descriptionText != null)
         {
-            Debug.Log($"[CardUI] UpdateUI: Setting description text to: {cardData.description}");
             descriptionText.text = cardData.description;
         }
-        else
-        {
-            Debug.LogWarning($"[CardUI] UpdateUI: descriptionText component is null for {cardData.cardName}");
-        }
-            
+
         if (energyCostText != null)
         {
-            Debug.Log($"[CardUI] UpdateUI: Setting energy cost text to: {cardData.energyCost}");
             energyCostText.text = cardData.energyCost.ToString();
         }
-        else
-        {
-            Debug.LogWarning($"[CardUI] UpdateUI: energyCostText component is null for {cardData.cardName}");
-        }
-            
+
         if (powerText != null)
         {
-            Debug.Log($"[CardUI] UpdateUI: Setting power text to: {cardData.basePower}");
             powerText.text = cardData.basePower.ToString();
         }
-        else
-        {
-            Debug.LogWarning($"[CardUI] UpdateUI: powerText component is null for {cardData.cardName}");
-        }
-            
+
         // Assign card image based on rarity if not already set
         if (cardImage != null)
         {
-            Debug.Log($"[CardUI] UpdateUI: Setting card image for {cardData.cardName}");
-            Debug.Log($"[CardUI] UpdateUI: Current icon: {cardData.icon != null}, CardImage component: {cardImage != null}");
-            
             if (cardData.icon == null)
             {
-                Debug.Log($"[CardUI] UpdateUI: No icon found, trying to assign one...");
-                
                 // Try to assign image using CardImageManager if available
                 if (CardImageManager.Instance != null)
                 {
-                    Debug.Log($"[CardUI] UpdateUI: Using CardImageManager to assign image");
                     CardImageManager.Instance.AssignCardImage(cardData);
                 }
                 else
                 {
-                    Debug.Log($"[CardUI] UpdateUI: CardImageManager not available, trying Resources fallback");
                     // Fallback: try to load image directly from Resources based on rarity
                     string imageName = GetImageNameByRarity(cardData.rarity);
-                    Debug.Log($"[CardUI] UpdateUI: Loading image from Resources: {imageName}");
                     cardData.icon = Resources.Load<Sprite>(imageName);
                 }
             }
-            
+
             if (cardData.icon != null)
             {
-                Debug.Log($"[CardUI] UpdateUI: Setting sprite to cardImage: {cardData.icon.name}");
                 cardImage.sprite = cardData.icon;
-                Debug.Log($"[CardUI] UpdateUI: Sprite set successfully. cardImage.sprite is now: {cardImage.sprite != null}");
             }
             else
             {
-                Debug.LogWarning($"[CardUI] UpdateUI: Still no icon available for {cardData.cardName} after assignment attempt");
-                
-                // CRITICAL FALLBACK: Set a colored background so cards are visible
-                Debug.Log($"[CardUI] UpdateUI: Setting fallback colored background for {cardData.cardName}");
+                // Fallback: Set a colored background so cards are visible
                 cardImage.color = GetFallbackColor(cardData.rarity);
             }
         }
-        else
-        {
-            Debug.LogError($"[CardUI] UpdateUI: cardImage component is null for {cardData.cardName}!");
-        }
-            
-        // TODO: Set type icon based on card type
     }
     
     private void OnCardClicked()
@@ -240,42 +175,22 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, 
     
     public void OnPointerClick(PointerEventData eventData)
     {
-        Debug.Log($"[CardUI] OnPointerClick called for {cardData?.cardName} - isDragging: {isDragging}, eventData: {eventData != null}");
-        
         // Only handle clicks if we're not dragging
         if (!isDragging)
         {
-            Debug.Log($"[CardUI] Processing click for {cardData?.cardName}");
             OnCardClicked();
-        }
-        else
-        {
-            Debug.Log($"[CardUI] Ignoring click for {cardData?.cardName} because dragging is active");
         }
     }
 
     // Simplified pointer event handlers to avoid conflicts
     public void OnPointerDown(PointerEventData eventData)
     {
-        if (eventData == null) return;
-        
-        Debug.Log($"[CardUI] OnPointerDown called for {cardData?.cardName}");
         // Don't set isDragging here - let OnBeginDrag handle it
-        // Just ensure we're ready for potential drag
     }
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        if (eventData == null) return;
-        
-        Debug.Log($"[CardUI] OnPointerUp called for {cardData?.cardName} - isDragging: {isDragging}");
-        
-        // Only handle pointer up if we're not dragging
-        if (!isDragging)
-        {
-            // This can help with click detection when not dragging
-            Debug.Log($"[CardUI] Processing pointer up for {cardData?.cardName} (not dragging)");
-        }
+        // Handled by OnPointerClick
     }
     
     public void OnPointerEnter(PointerEventData eventData)
@@ -290,133 +205,92 @@ public class CardUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, 
     
     public void OnBeginDrag(PointerEventData eventData)
     {
-        if (eventData == null)
+        if (eventData == null || isDragging)
         {
-            Debug.LogWarning("[CardUI] OnBeginDrag called with null eventData!");
             return;
         }
-        
-        if (isDragging)
-        {
-            Debug.LogWarning($"[CardUI] OnBeginDrag called but already dragging {cardData?.cardName}!");
-            return;
-        }
-        
-        Debug.Log($"[CardUI] OnBeginDrag called for {cardData?.cardName} - eventData: {eventData != null}");
-        
+
         // Set dragging state immediately
         isDragging = true;
-        
+
         // Calculate drag offset from card center to mouse position
-        Camera camera = Camera.main;
+        Camera camera = Camera.main ?? FindFirstObjectByType<Camera>();
         if (camera == null)
         {
-            // Fallback: try to find any camera
-            camera = FindFirstObjectByType<Camera>();
-            if (camera == null)
-            {
-                Debug.LogError("[CardUI] No camera found for drag operations!");
-                isDragging = false; // Reset state on error
-                return;
-            }
+            GameLogger.LogError(LogCategory.Cards, "No camera found for drag operations");
+            isDragging = false;
+            return;
         }
-        
+
         Vector3 mouseWorldPos = camera.ScreenToWorldPoint(Input.mousePosition);
         dragOffset = transform.position - mouseWorldPos;
-        
-        Debug.Log($"[CardUI] Drag offset calculated: {dragOffset}");
-        
+
         // Visual feedback for drag start
         if (canvasGroup != null)
         {
             canvasGroup.alpha = 0.8f;
         }
         transform.localScale = originalScale * dragScale;
-        
+
         // Bring card to front during drag
         transform.SetAsLastSibling();
-        
+
         // Notify listeners
         OnCardDragStarted?.Invoke(this);
-        
-        Debug.Log($"[CardUI] Started dragging {cardData?.cardName}");
     }
     
     public void OnDrag(PointerEventData eventData)
     {
-        if (!isDragging) 
+        if (!isDragging)
         {
-            Debug.LogWarning("[CardUI] OnDrag called but not dragging!");
             return;
         }
-        
+
         // Update card position to follow mouse
-        Camera camera = Camera.main;
+        Camera camera = Camera.main ?? FindFirstObjectByType<Camera>();
         if (camera == null)
         {
-            camera = FindFirstObjectByType<Camera>();
-            if (camera == null)
-            {
-                Debug.LogError("[CardUI] No camera found for drag operations!");
-                return;
-            }
+            return;
         }
-        
+
         Vector3 mouseWorldPos = camera.ScreenToWorldPoint(Input.mousePosition);
         Vector3 targetPosition = mouseWorldPos + dragOffset;
-        
+
         // Keep the card within the canvas bounds
         if (parentRectTransform != null)
         {
             Vector3 localPos = parentRectTransform.InverseTransformPoint(targetPosition);
             Vector2 size = parentRectTransform.rect.size;
-            
+
             // Clamp position to canvas bounds
             localPos.x = Mathf.Clamp(localPos.x, -size.x/2, size.x/2);
             localPos.y = Mathf.Clamp(localPos.y, -size.y/2, size.y/2);
-            
+
             targetPosition = parentRectTransform.TransformPoint(localPos);
         }
-        
+
         transform.position = targetPosition;
-        
-        // Debug position updates (only log occasionally to avoid spam)
-        if (Time.frameCount % 30 == 0) // Log every 30 frames
-        {
-            Debug.Log($"[CardUI] Dragging {cardData?.cardName} to position: {targetPosition}");
-        }
     }
-    
+
     public void OnEndDrag(PointerEventData eventData)
     {
-        if (eventData == null)
+        if (eventData == null || !isDragging)
         {
-            Debug.LogWarning("[CardUI] OnEndDrag called with null eventData!");
             return;
         }
-        
-        Debug.Log($"[CardUI] OnEndDrag called for {cardData?.cardName} - eventData: {eventData != null}");
-        
-        if (!isDragging) 
-        {
-            Debug.LogWarning($"[CardUI] OnEndDrag called but not dragging!");
-            return;
-        }
-        
+
         // Reset dragging state
         isDragging = false;
-        
+
         // Reset visual state
         if (canvasGroup != null)
         {
             canvasGroup.alpha = 1f;
         }
         transform.localScale = originalScale;
-        
+
         // Notify listeners
         OnCardDragEnded?.Invoke(this);
-        
-        Debug.Log($"[CardUI] Ended dragging {cardData?.cardName}");
     }
     
     public void SetSelected(bool selected)

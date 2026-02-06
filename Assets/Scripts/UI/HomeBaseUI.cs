@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using Cards;
+using static GameLogger;
 
 public class HomeBaseUI : MonoBehaviour
 {
@@ -61,155 +62,75 @@ public class HomeBaseUI : MonoBehaviour
     
     private void Awake()
     {
-        Debug.Log("[HomeBaseUI] Awake called.");
     }
-    
+
     private void Start()
     {
-        Debug.Log("[HomeBaseUI] Initializing...");
-        
         // Reset player health to full when returning to home base
         ResetPlayerHealthOnReturn();
-        
+
         // Setup UI elements
         SetupUI();
-        
+
         // Setup button listeners
         SetupButtonListeners();
-        
+
         // Setup card management
         SetupCardManagement();
-        
+
         // Load saved progress if available
         LoadSavedProgress();
-        
+
         // Force refresh deck display after initialization
         StartCoroutine(RefreshDeckAfterInitialization());
-        
-        Debug.Log("[HomeBaseUI] Initialization complete.");
     }
-    
+
     private IEnumerator RefreshDeckAfterInitialization()
     {
         // Wait for managers to be ready
-        int maxWaitFrames = 100; // Wait up to 100 frames (about 2 seconds)
+        int maxWaitFrames = 100;
         int waitCount = 0;
-        
+
         while (waitCount < maxWaitFrames)
         {
-            if (PlayerDeckManager.Instance != null && 
+            if (PlayerDeckManager.Instance != null &&
                 PlayerDeckManager.Instance.GetCurrentDeck() != null &&
                 PlayerDeckManager.Instance.GetCurrentDeck().Count > 0)
             {
-                Debug.Log("[HomeBaseUI] Managers are ready, refreshing deck display...");
                 ForceRefreshDeckDisplay();
                 yield break;
             }
-            
+
             waitCount++;
             yield return null;
         }
-        
-        Debug.LogWarning("[HomeBaseUI] Timed out waiting for managers to be ready for deck refresh");
+
+        GameLogger.LogWarning(LogCategory.UI, "Timed out waiting for managers");
     }
     
     private void ValidateReferences()
     {
-        bool allRequiredReferencesValid = true;
-        
-        if (deckContainer == null)
+        var missing = new List<string>();
+
+        // Required references
+        if (deckContainer == null) missing.Add("Deck Container");
+        if (handContainer == null) missing.Add("Hand Container");
+        if (cardPrefab == null) missing.Add("Card Prefab");
+        if (deckCountText == null) missing.Add("Deck Count Text");
+        if (handCountText == null) missing.Add("Hand Count Text");
+        if (addToHandButton == null) missing.Add("Add To Hand Button");
+        if (confirmHandButton == null) missing.Add("Confirm Hand Button");
+        if (refreshDeckButton == null) missing.Add("Refresh Deck Button");
+
+        // Check RectTransforms
+        if (deckContainer != null && deckContainer.GetComponent<RectTransform>() == null)
+            missing.Add("Deck Container RectTransform");
+        if (handContainer != null && handContainer.GetComponent<RectTransform>() == null)
+            missing.Add("Hand Container RectTransform");
+
+        if (missing.Count > 0)
         {
-            Debug.LogError("[HomeBaseUI] Deck Container is not assigned!");
-            allRequiredReferencesValid = false;
-        }
-            
-        if (handContainer == null)
-        {
-            Debug.LogError("[HomeBaseUI] Hand Container is not assigned!");
-            allRequiredReferencesValid = false;
-        }
-            
-        if (cardPrefab == null)
-        {
-            Debug.LogError("[HomeBaseUI] Card Prefab is not assigned!");
-            allRequiredReferencesValid = false;
-        }
-            
-        if (deckCountText == null)
-        {
-            Debug.LogError("[HomeBaseUI] Deck Count Text is not assigned!");
-            allRequiredReferencesValid = false;
-        }
-            
-        if (handCountText == null)
-        {
-            Debug.LogError("[HomeBaseUI] Hand Count Text is not assigned!");
-            allRequiredReferencesValid = false;
-        }
-            
-        if (addToHandButton == null)
-        {
-            Debug.LogError("[HomeBaseUI] Add To Hand Button is not assigned!");
-            allRequiredReferencesValid = false;
-        }
-            
-        if (confirmHandButton == null)
-        {
-            Debug.LogError("[HomeBaseUI] Confirm Hand Button is not assigned!");
-            allRequiredReferencesValid = false;
-        }
-            
-        if (refreshDeckButton == null)
-        {
-            Debug.LogError("[HomeBaseUI] Refresh Deck Button is not assigned!");
-            allRequiredReferencesValid = false;
-        }
-            
-        // Navigation buttons are optional
-        if (exploreMapButton == null)
-            Debug.LogWarning("[HomeBaseUI] Explore Map Button is not assigned (optional).");
-            
-        if (saveAndQuitButton == null)
-            Debug.LogWarning("[HomeBaseUI] Save and Quit Button is not assigned (optional).");
-            
-        if (restartButton == null)
-            Debug.LogWarning("[HomeBaseUI] Restart Button is not assigned (optional).");
-            
-        // Validate drag and drop components
-        if (handContainerHighlight == null)
-        {
-            Debug.Log("[HomeBaseUI] Hand Container Highlight will be created automatically during initialization.");
-        }
-            
-        if (deckContainerHighlight == null)
-        {
-            Debug.Log("[HomeBaseUI] Deck Container Highlight will be created automatically during initialization.");
-        }
-            
-        // Check if containers have RectTransform components
-        if (deckContainer != null)
-        {
-            var deckRect = deckContainer.GetComponent<RectTransform>();
-            if (deckRect == null)
-            {
-                Debug.LogError("[HomeBaseUI] Deck Container missing RectTransform component!");
-                allRequiredReferencesValid = false;
-            }
-        }
-        
-        if (handContainer != null)
-        {
-            var handRect = handContainer.GetComponent<RectTransform>();
-            if (handRect == null)
-            {
-                Debug.LogError("[HomeBaseUI] Hand Container missing RectTransform component!");
-                allRequiredReferencesValid = false;
-            }
-        }
-            
-        if (!allRequiredReferencesValid)
-        {
-            Debug.LogError("[HomeBaseUI] Some required references are missing! Please check the inspector.");
+            GameLogger.LogError(LogCategory.UI, $"Missing references: {string.Join(", ", missing)}");
         }
     }
     
@@ -219,62 +140,48 @@ public class HomeBaseUI : MonoBehaviour
         {
             if (handCountText != null)
             {
-                handCountText.text = "Selected: 0/5"; // Fixed: Changed from 4 to 5 to match starting hand requirement
+                handCountText.text = "Selected: 0/5";
             }
-                
+
             if (deckCountText != null)
             {
                 deckCountText.text = "Deck: 0 cards";
             }
-                
+
             // Initialize containers
             if (deckContainer != null)
             {
                 ClearContainer(deckContainer);
                 SetupContainerLayout(deckContainer, "Deck");
-                
-                // Setup deck container highlight if not assigned
+
                 if (deckContainerHighlight == null)
                 {
                     SetupDeckContainerHighlight();
-                    
-                    // Verify the highlight was created successfully
-                    if (deckContainerHighlight == null)
-                    {
-                        Debug.LogError("[HomeBaseUI] Failed to create deck container highlight!");
-                    }
                 }
             }
             else
             {
-                Debug.LogError("[HomeBaseUI] Deck container is null during initialization!");
+                GameLogger.LogError(LogCategory.UI, "Deck container is null during initialization");
             }
-                
+
             if (handContainer != null)
             {
                 ClearContainer(handContainer);
                 SetupContainerLayout(handContainer, "Hand");
-                
-                // Setup hand container highlight if not assigned
+
                 if (handContainerHighlight == null)
                 {
                     SetupHandContainerHighlight();
-                    
-                    // Verify the highlight was created successfully
-                    if (handContainerHighlight == null)
-                    {
-                        Debug.LogError("[HomeBaseUI] Failed to create hand container highlight!");
-                    }
                 }
             }
             else
             {
-                Debug.LogError("[HomeBaseUI] Hand container is null during initialization!");
+                GameLogger.LogError(LogCategory.UI, "Hand container is null during initialization");
             }
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error in InitializeUI: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $"InitializeUI error: {e.Message}");
         }
     }
     
@@ -284,16 +191,11 @@ public class HomeBaseUI : MonoBehaviour
         {
             if (container == null)
             {
-                Debug.LogError("[HomeBaseUI] ClearContainer called with null container!");
                 return;
             }
 
-            int childCount = container.childCount;
-            Debug.Log($"[HomeBaseUI] ClearContainer: Starting to clear {container.name}, current childCount: {childCount}");
-            
-            if (childCount == 0)
+            if (container.childCount == 0)
             {
-                Debug.Log($"[HomeBaseUI] ClearContainer: {container.name} already empty, nothing to clear");
                 return;
             }
 
@@ -305,7 +207,6 @@ public class HomeBaseUI : MonoBehaviour
                 if (child != null)
                 {
                     childrenToDestroy.Add(child.gameObject);
-                    Debug.Log($"[HomeBaseUI] ClearContainer: Marking child {i} for destruction: {child.name}");
                 }
             }
 
@@ -314,37 +215,30 @@ public class HomeBaseUI : MonoBehaviour
             {
                 if (child != null)
                 {
-                    Debug.Log($"[HomeBaseUI] ClearContainer: Destroying child: {child.name}");
                     DestroyImmediate(child);
                 }
             }
-            
+
             // Force a frame update to ensure destruction is processed
             Canvas.ForceUpdateCanvases();
-            
-            int remainingChildren = container.childCount;
-            Debug.Log($"[HomeBaseUI] ClearContainer: Finished clearing {container.name}, remaining children: {remainingChildren}");
-            
-            if (remainingChildren > 0)
+
+            // Force destroy any remaining children
+            if (container.childCount > 0)
             {
-                Debug.LogWarning($"[HomeBaseUI] ClearContainer: {container.name} still has {remainingChildren} children after clearing!");
-                // Try to force destroy any remaining children
                 for (int i = container.childCount - 1; i >= 0; i--)
                 {
                     Transform remainingChild = container.GetChild(i);
                     if (remainingChild != null)
                     {
-                        Debug.LogWarning($"[HomeBaseUI] ClearContainer: Force destroying remaining child: {remainingChild.name}");
                         DestroyImmediate(remainingChild.gameObject);
                     }
                 }
                 Canvas.ForceUpdateCanvases();
-                Debug.Log($"[HomeBaseUI] ClearContainer: After force destroy, {container.name} childCount: {container.childCount}");
             }
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error in ClearContainer: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $"ClearContainer error: {e.Message}");
         }
     }
     
@@ -354,14 +248,14 @@ public class HomeBaseUI : MonoBehaviour
         {
             if (container == null) 
             {
-                Debug.LogError($"[HomeBaseUI] SetupContainerLayout: Container is null for {containerName}");
+                GameLogger.LogError(LogCategory.UI, $" SetupContainerLayout: Container is null for {containerName}");
                 return;
             }
             
             RectTransform rectTransform = container.GetComponent<RectTransform>();
             if (rectTransform == null) 
             {
-                Debug.LogError($"[HomeBaseUI] SetupContainerLayout: RectTransform is null for {containerName}");
+                GameLogger.LogError(LogCategory.UI, $" SetupContainerLayout: RectTransform is null for {containerName}");
                 return;
             }
 
@@ -372,7 +266,7 @@ public class HomeBaseUI : MonoBehaviour
             GridLayoutGroup grid = container.GetComponent<GridLayoutGroup>();
             if (grid == null) 
             {
-                Debug.Log($"[HomeBaseUI] SetupContainerLayout: Adding GridLayoutGroup to {containerName}");
+                GameLogger.LogVerbose(LogCategory.UI, $" SetupContainerLayout: Adding GridLayoutGroup to {containerName}");
                 grid = container.gameObject.AddComponent<GridLayoutGroup>();
             }
 
@@ -397,9 +291,9 @@ public class HomeBaseUI : MonoBehaviour
                 // CRITICAL FIX: The DeckContainer has alpha 0! Make it visible
                 if (containerImage.color.a == 0)
                 {
-                    Debug.Log($"[HomeBaseUI] SetupContainerLayout: FIXED - {containerName} container had alpha 0, now visible");
+                    GameLogger.LogVerbose(LogCategory.UI, $" SetupContainerLayout: FIXED - {containerName} container had alpha 0, now visible");
                     containerImage.color = new Color(containerImage.color.r, containerImage.color.g, containerImage.color.b, 1f);
-                    Debug.Log($"[HomeBaseUI] SetupContainerLayout: Fixed {containerName} container alpha to: {containerImage.color.a}");
+                    GameLogger.LogVerbose(LogCategory.UI, $" SetupContainerLayout: Fixed {containerName} container alpha to: {containerImage.color.a}");
                 }
                 
                 // Only disable raycast if the container doesn't need to receive events
@@ -431,17 +325,17 @@ public class HomeBaseUI : MonoBehaviour
             }
             
             // Debug: Log the actual settings after setup
-            Debug.Log($"[HomeBaseUI] SetupContainerLayout: {containerName} GridLayout settings - CellSize: {grid.cellSize}, Spacing: {grid.spacing}, Constraint: {grid.constraint}, ConstraintCount: {grid.constraintCount}, Enabled: {grid.enabled}");
-            Debug.Log($"[HomeBaseUI] SetupContainerLayout: {containerName} RectTransform - AnchoredPosition: {rectTransform.anchoredPosition}, SizeDelta: {rectTransform.sizeDelta}, LocalScale: {rectTransform.localScale}");
+            GameLogger.LogVerbose(LogCategory.UI, $" SetupContainerLayout: {containerName} GridLayout settings - CellSize: {grid.cellSize}, Spacing: {grid.spacing}, Constraint: {grid.constraint}, ConstraintCount: {grid.constraintCount}, Enabled: {grid.enabled}");
+            GameLogger.LogVerbose(LogCategory.UI, $" SetupContainerLayout: {containerName} RectTransform - AnchoredPosition: {rectTransform.anchoredPosition}, SizeDelta: {rectTransform.sizeDelta}, LocalScale: {rectTransform.localScale}");
             
             // Final check: ensure GridLayoutGroup is enabled
             if (!grid.enabled)
             {
-                Debug.LogError($"[HomeBaseUI] SetupContainerLayout: {containerName} GridLayoutGroup is disabled after setup! This is a critical error.");
+                GameLogger.LogError(LogCategory.UI, $" SetupContainerLayout: {containerName} GridLayoutGroup is disabled after setup! This is a critical error.");
             }
             else
             {
-                Debug.Log($"[HomeBaseUI] SetupContainerLayout: {containerName} GridLayoutGroup is properly enabled");
+                GameLogger.LogVerbose(LogCategory.UI, $" SetupContainerLayout: {containerName} GridLayoutGroup is properly enabled");
             }
             
             // Force the GridLayoutGroup to process its layout
@@ -450,15 +344,15 @@ public class HomeBaseUI : MonoBehaviour
             // Additional validation: check if GridLayoutGroup is still enabled after layout rebuild
             if (!grid.enabled)
             {
-                Debug.LogError($"[HomeBaseUI] SetupContainerLayout: {containerName} GridLayoutGroup became disabled after layout rebuild! This is a critical error.");
+                GameLogger.LogError(LogCategory.UI, $" SetupContainerLayout: {containerName} GridLayoutGroup became disabled after layout rebuild! This is a critical error.");
             }
             
             // Final validation: ensure GridLayoutGroup is properly configured and enabled
-            Debug.Log($"[HomeBaseUI] SetupContainerLayout: {containerName} Final validation - GridLayoutGroup enabled: {grid.enabled}, cellSize: {grid.cellSize}, spacing: {grid.spacing}");
+            GameLogger.LogVerbose(LogCategory.UI, $" SetupContainerLayout: {containerName} Final validation - GridLayoutGroup enabled: {grid.enabled}, cellSize: {grid.cellSize}, spacing: {grid.spacing}");
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error in SetupContainerLayout for {containerName}: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $" Error in SetupContainerLayout for {containerName}: {e.Message}\n{e.StackTrace}");
         }
     }
     
@@ -471,7 +365,7 @@ public class HomeBaseUI : MonoBehaviour
             var gridLayout = container.GetComponent<GridLayoutGroup>();
             if (gridLayout == null)
             {
-                Debug.LogError($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} missing GridLayoutGroup component!");
+                GameLogger.LogError(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} missing GridLayoutGroup component!");
                 return;
             }
             
@@ -483,14 +377,14 @@ public class HomeBaseUI : MonoBehaviour
             
             if (gridLayout.cellSize != intendedCellSize)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} cellSize mismatch - Current: {gridLayout.cellSize}, Intended: {intendedCellSize}");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} cellSize mismatch - Current: {gridLayout.cellSize}, Intended: {intendedCellSize}");
                 gridLayout.cellSize = intendedCellSize;
                 needsUpdate = true;
             }
             
             if (gridLayout.spacing != intendedSpacing)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} spacing mismatch - Current: {gridLayout.spacing}, Intended: {intendedSpacing}");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} spacing mismatch - Current: {gridLayout.spacing}, Intended: {intendedSpacing}");
                 gridLayout.spacing = intendedSpacing;
                 needsUpdate = true;
             }
@@ -502,21 +396,21 @@ public class HomeBaseUI : MonoBehaviour
                 gridLayout.padding.top != intendedPadding.top || 
                 gridLayout.padding.bottom != intendedPadding.bottom)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} padding mismatch - Current: {gridLayout.padding}, Intended: {intendedPadding}");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} padding mismatch - Current: {gridLayout.padding}, Intended: {intendedPadding}");
                 gridLayout.padding = intendedPadding;
                 needsUpdate = true;
             }
             
             if (containerName == "Deck" && gridLayout.constraint != GridLayoutGroup.Constraint.FixedRowCount)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} constraint mismatch - Current: {gridLayout.constraint}, Intended: FixedRowCount");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} constraint mismatch - Current: {gridLayout.constraint}, Intended: FixedRowCount");
                 gridLayout.constraint = GridLayoutGroup.Constraint.FixedRowCount;
                 gridLayout.constraintCount = 1;
                 needsUpdate = true;
             }
             else if (containerName == "Hand" && gridLayout.constraint != GridLayoutGroup.Constraint.FixedRowCount)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} constraint mismatch - Current: {gridLayout.constraint}, Intended: FixedRowCount");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} constraint mismatch - Current: {gridLayout.constraint}, Intended: FixedRowCount");
                 gridLayout.constraint = GridLayoutGroup.Constraint.FixedRowCount;
                 gridLayout.constraintCount = 1;
                 needsUpdate = true;
@@ -525,7 +419,7 @@ public class HomeBaseUI : MonoBehaviour
             // Ensure constraintCount is 1 for single row layout
             if (gridLayout.constraintCount != 1)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} constraintCount mismatch - Current: {gridLayout.constraintCount}, Intended: 1");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} constraintCount mismatch - Current: {gridLayout.constraintCount}, Intended: 1");
                 gridLayout.constraintCount = 1;
                 needsUpdate = true;
             }
@@ -538,14 +432,14 @@ public class HomeBaseUI : MonoBehaviour
             // Ensure proper start corner and axis for horizontal layout
             if (gridLayout.startCorner != GridLayoutGroup.Corner.UpperLeft)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} startCorner mismatch - Current: {gridLayout.startCorner}, Intended: UpperLeft");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} startCorner mismatch - Current: {gridLayout.startCorner}, Intended: UpperLeft");
                 gridLayout.startCorner = GridLayoutGroup.Corner.UpperLeft;
                 needsUpdate = true;
             }
             
             if (gridLayout.startAxis != GridLayoutGroup.Axis.Horizontal)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} startAxis mismatch - Current: {gridLayout.startAxis}, Intended: Horizontal");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} startAxis mismatch - Current: {gridLayout.startAxis}, Intended: Horizontal");
                 gridLayout.startAxis = GridLayoutGroup.Axis.Horizontal;
                 needsUpdate = true;
             }
@@ -553,26 +447,26 @@ public class HomeBaseUI : MonoBehaviour
             // Ensure proper child alignment for horizontal layout
             if (gridLayout.childAlignment != TextAnchor.UpperLeft)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} childAlignment mismatch - Current: {gridLayout.childAlignment}, Intended: UpperLeft");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} childAlignment mismatch - Current: {gridLayout.childAlignment}, Intended: UpperLeft");
                 gridLayout.childAlignment = TextAnchor.UpperLeft;
                 needsUpdate = true;
             }
             
             if (needsUpdate)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: Updated {containerName} GridLayoutGroup settings");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: Updated {containerName} GridLayoutGroup settings");
                 // Force the layout to update
                 LayoutRebuilder.ForceRebuildLayoutImmediate(container.GetComponent<RectTransform>());
             }
             else
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} GridLayoutGroup settings are correct");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} GridLayoutGroup settings are correct");
             }
             
             // Always ensure the GridLayoutGroup is enabled and force a layout update
             if (!gridLayout.enabled)
             {
-                Debug.LogWarning($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} GridLayoutGroup was disabled! Enabling it...");
+                GameLogger.LogWarning(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} GridLayoutGroup was disabled! Enabling it...");
                 gridLayout.enabled = true;
             }
             
@@ -583,7 +477,7 @@ public class HomeBaseUI : MonoBehaviour
             // Ensure useGUILayout is enabled for proper layout processing
             if (!gridLayout.useGUILayout)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} useGUILayout mismatch - Current: {gridLayout.useGUILayout}, Intended: true");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} useGUILayout mismatch - Current: {gridLayout.useGUILayout}, Intended: true");
                 gridLayout.useGUILayout = true;
             }
             
@@ -592,16 +486,16 @@ public class HomeBaseUI : MonoBehaviour
             // Final check: ensure GridLayoutGroup is enabled
             if (!gridLayout.enabled)
             {
-                Debug.LogError($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} GridLayoutGroup is still disabled after validation! This is a critical error.");
+                GameLogger.LogError(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} GridLayoutGroup is still disabled after validation! This is a critical error.");
             }
             else
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixGridLayoutGroup: {containerName} GridLayoutGroup is properly enabled and configured");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixGridLayoutGroup: {containerName} GridLayoutGroup is properly enabled and configured");
             }
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error in ValidateAndFixGridLayoutGroup for {containerName}: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $" Error in ValidateAndFixGridLayoutGroup for {containerName}: {e.Message}\n{e.StackTrace}");
         }
     }
     
@@ -615,7 +509,7 @@ public class HomeBaseUI : MonoBehaviour
             var scrollRect = container.GetComponentInParent<ScrollRect>();
             if (scrollRect == null)
             {
-                Debug.LogWarning($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} has no ScrollRect parent");
+                GameLogger.LogWarning(LogCategory.UI, $" ValidateAndFixScrollRect: {containerName} has no ScrollRect parent");
                 return;
             }
             
@@ -624,7 +518,7 @@ public class HomeBaseUI : MonoBehaviour
             // Ensure horizontal scrolling is enabled for deck
             if (containerName == "Deck" && !scrollRect.horizontal)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} enabling horizontal scrolling");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixScrollRect: {containerName} enabling horizontal scrolling");
                 scrollRect.horizontal = true;
                 needsUpdate = true;
             }
@@ -632,7 +526,7 @@ public class HomeBaseUI : MonoBehaviour
             // Ensure vertical scrolling is disabled for deck (we want horizontal)
             if (containerName == "Deck" && scrollRect.vertical)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} disabling vertical scrolling");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixScrollRect: {containerName} disabling vertical scrolling");
                 scrollRect.vertical = false;
                 needsUpdate = true;
             }
@@ -640,7 +534,7 @@ public class HomeBaseUI : MonoBehaviour
             // Check if the content reference is correct
             if (scrollRect.content == null)
             {
-                Debug.LogError($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} ScrollRect has no content reference!");
+                GameLogger.LogError(LogCategory.UI, $" ValidateAndFixScrollRect: {containerName} ScrollRect has no content reference!");
                 return;
             }
             
@@ -661,32 +555,32 @@ public class HomeBaseUI : MonoBehaviour
                     
                     if (Mathf.Abs(contentRect.sizeDelta.x - requiredWidth) > 1f)
                     {
-                        Debug.Log($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} updating content width from {contentRect.sizeDelta.x} to {requiredWidth}");
+                        GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixScrollRect: {containerName} updating content width from {contentRect.sizeDelta.x} to {requiredWidth}");
                         contentRect.sizeDelta = new Vector2(requiredWidth, contentRect.sizeDelta.y);
                         needsUpdate = true;
                     }
                 }
                 else
                 {
-                    Debug.Log($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} has no children, skipping width calculation");
+                    GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixScrollRect: {containerName} has no children, skipping width calculation");
                 }
             }
             
             if (needsUpdate)
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixScrollRect: Updated {containerName} ScrollRect settings");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixScrollRect: Updated {containerName} ScrollRect settings");
                 // Force the layout to update
                 Canvas.ForceUpdateCanvases();
                 LayoutRebuilder.ForceRebuildLayoutImmediate(scrollRect.GetComponent<RectTransform>());
             }
             else
             {
-                Debug.Log($"[HomeBaseUI] ValidateAndFixScrollRect: {containerName} ScrollRect settings are correct");
+                GameLogger.LogVerbose(LogCategory.UI, $" ValidateAndFixScrollRect: {containerName} ScrollRect settings are correct");
             }
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error in ValidateAndFixScrollRect for {containerName}: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $" Error in ValidateAndFixScrollRect for {containerName}: {e.Message}\n{e.StackTrace}");
         }
     }
     
@@ -780,8 +674,8 @@ public class HomeBaseUI : MonoBehaviour
             int selectedCount = selectedHand.Count;
             int requiredCount = 5; // Fixed: Changed from 4 to 5 to match starting hand requirement
             
-            Debug.Log($"[HomeBaseUI] UpdateRequirementText: selectedCount={selectedCount}, requiredCount={requiredCount}, hasConfirmedStartingHand={hasConfirmedStartingHand}");
-            Debug.Log($"[HomeBaseUI] selectedHand contents: {string.Join(", ", selectedHand.Select(c => c?.cardName ?? "null"))}");
+            GameLogger.LogVerbose(LogCategory.UI, $" UpdateRequirementText: selectedCount={selectedCount}, requiredCount={requiredCount}, hasConfirmedStartingHand={hasConfirmedStartingHand}");
+            GameLogger.LogVerbose(LogCategory.UI, $" selectedHand contents: {string.Join(", ", selectedHand.Select(c => c?.cardName ?? "null"))}");
             
             if (selectedCount < requiredCount)
             {
@@ -791,7 +685,7 @@ public class HomeBaseUI : MonoBehaviour
                 if (exploreMapButton != null)
                 {
                     exploreMapButton.interactable = false;
-                    Debug.Log("[HomeBaseUI] Explore button disabled - not enough cards");
+                    GameLogger.LogVerbose(LogCategory.UI, " Explore button disabled - not enough cards");
                 }
             }
             else
@@ -801,14 +695,14 @@ public class HomeBaseUI : MonoBehaviour
                 // Also check if explore button should be enabled
                 if (exploreMapButton != null && !hasConfirmedStartingHand)
                 {
-                    Debug.Log("[HomeBaseUI] 5 cards selected, checking explore button state");
-                    Debug.Log($"[HomeBaseUI] Explore button interactable: {exploreMapButton.interactable}");
+                    GameLogger.LogVerbose(LogCategory.UI, " 5 cards selected, checking explore button state");
+                    GameLogger.LogVerbose(LogCategory.UI, $" Explore button interactable: {exploreMapButton.interactable}");
                     
                     // Force enable the explore button if we have 5 cards
                     if (selectedCount >= requiredCount)
                     {
                         exploreMapButton.interactable = true;
-                        Debug.Log("[HomeBaseUI] Explore button enabled automatically");
+                        GameLogger.LogVerbose(LogCategory.UI, " Explore button enabled automatically");
                     }
                 }
             }
@@ -835,17 +729,17 @@ public class HomeBaseUI : MonoBehaviour
         }
         
         // If we get here, all retries failed - try to create fallback cards
-        Debug.LogWarning("[HomeBaseUI] Failed to load player deck after all retries. Creating fallback cards...");
+        GameLogger.LogWarning(LogCategory.UI, " Failed to load player deck after all retries. Creating fallback cards...");
         CreateFallbackCards();
         
         // Try one more time after creating fallback cards
         if (LoadPlayerDeck())
         {
-            Debug.Log("[HomeBaseUI] Successfully loaded player deck with fallback cards.");
+            GameLogger.LogVerbose(LogCategory.UI, " Successfully loaded player deck with fallback cards.");
         }
         else
         {
-            Debug.LogError("[HomeBaseUI] Failed to load player deck even with fallback cards!");
+            GameLogger.LogError(LogCategory.UI, " Failed to load player deck even with fallback cards!");
         }
     }
     
@@ -855,7 +749,7 @@ public class HomeBaseUI : MonoBehaviour
         {
             if (PlayerDeckManager.Instance == null)
             {
-                Debug.LogError("[HomeBaseUI] PlayerDeckManager is null when trying to load deck!");
+                GameLogger.LogError(LogCategory.UI, " PlayerDeckManager is null when trying to load deck!");
                 return false;
             }
 
@@ -871,7 +765,7 @@ public class HomeBaseUI : MonoBehaviour
                 }
                 else
                 {
-                    Debug.LogWarning("[HomeBaseUI] No available cards found. CardSetupManager may not have run yet.");
+                    GameLogger.LogWarning(LogCategory.UI, " No available cards found. CardSetupManager may not have run yet.");
                     
                     // Check if CardSetupManager exists and try to trigger it
                     var cardSetupManager = FindFirstObjectByType<CardSetupManager>();
@@ -882,31 +776,31 @@ public class HomeBaseUI : MonoBehaviour
                     }
                     else
                     {
-                        Debug.LogWarning("[HomeBaseUI] CardSetupManager not found in scene. Will create fallback cards.");
+                        GameLogger.LogWarning(LogCategory.UI, " CardSetupManager not found in scene. Will create fallback cards.");
                         return false; // Not ready yet, will retry
                     }
                 }
             }
             
             currentDeck = PlayerDeckManager.Instance.GetCurrentDeck();
-            Debug.Log($"[HomeBaseUI] LoadPlayerDeck: Retrieved deck from PlayerDeckManager. Count: {currentDeck?.Count ?? 0}");
+            GameLogger.LogVerbose(LogCategory.UI, $" LoadPlayerDeck: Retrieved deck from PlayerDeckManager. Count: {currentDeck?.Count ?? 0}");
             
             // If the deck is still empty after initialization attempt
             if (currentDeck == null || currentDeck.Count == 0)
             {
-                Debug.LogWarning("[HomeBaseUI] Deck is still empty after initialization attempt.");
+                GameLogger.LogWarning(LogCategory.UI, " Deck is still empty after initialization attempt.");
                 return false;
             }
             
             if (currentDeck != null && currentDeck.Count > 0)
             {
-                Debug.Log($"[HomeBaseUI] LoadPlayerDeck: Deck loaded successfully with {currentDeck.Count} cards. Proceeding to display...");
+                GameLogger.LogVerbose(LogCategory.UI, $" LoadPlayerDeck: Deck loaded successfully with {currentDeck.Count} cards. Proceeding to display...");
                 
                 // Sync local lists with PlayerDeckManager
                 if (PlayerDeckManager.Instance != null)
                 {
                     selectedHand = new List<CardSO>(PlayerDeckManager.Instance.GetCurrentHand());
-                    Debug.Log($"[HomeBaseUI] LoadPlayerDeck: Hand synced with {selectedHand.Count} cards");
+                    GameLogger.LogVerbose(LogCategory.UI, $" LoadPlayerDeck: Hand synced with {selectedHand.Count} cards");
                 }
                 
                 DisplayDeck();
@@ -917,13 +811,13 @@ public class HomeBaseUI : MonoBehaviour
             }
             else
             {
-                Debug.LogWarning("[HomeBaseUI] Deck is still empty after initialization attempt.");
+                GameLogger.LogWarning(LogCategory.UI, " Deck is still empty after initialization attempt.");
                 return false;
             }
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error in LoadPlayerDeck: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $" Error in LoadPlayerDeck: {e.Message}\n{e.StackTrace}");
             return false;
         }
     }
@@ -944,23 +838,23 @@ public class HomeBaseUI : MonoBehaviour
         {
             if (!gridLayout.enabled)
             {
-                Debug.LogWarning("[HomeBaseUI] DisplayDeck: GridLayoutGroup was disabled! Enabling it...");
+                GameLogger.LogWarning(LogCategory.UI, " DisplayDeck: GridLayoutGroup was disabled! Enabling it...");
                 gridLayout.enabled = true;
             }
-            Debug.Log($"[HomeBaseUI] DisplayDeck: GridLayoutGroup enabled: {gridLayout.enabled}, cellSize: {gridLayout.cellSize}, spacing: {gridLayout.spacing}, padding: {gridLayout.padding}");
+            GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: GridLayoutGroup enabled: {gridLayout.enabled}, cellSize: {gridLayout.cellSize}, spacing: {gridLayout.spacing}, padding: {gridLayout.padding}");
             
             // Check Canvas hierarchy
             var canvas = deckContainer.GetComponentInParent<Canvas>();
             if (canvas != null)
             {
-                Debug.Log($"[HomeBaseUI] DisplayDeck: Canvas found - renderMode: {canvas.renderMode}, sortOrder: {canvas.sortingOrder}");
+                GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: Canvas found - renderMode: {canvas.renderMode}, sortOrder: {canvas.sortingOrder}");
             }
             
             // Check for CanvasGroup that might be affecting visibility
             var canvasGroup = deckContainer.GetComponent<CanvasGroup>();
             if (canvasGroup != null)
             {
-                Debug.Log($"[HomeBaseUI] DisplayDeck: CanvasGroup found - alpha: {canvasGroup.alpha}, interactable: {canvasGroup.interactable}, blocksRaycasts: {canvasGroup.blocksRaycasts}");
+                GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: CanvasGroup found - alpha: {canvasGroup.alpha}, interactable: {canvasGroup.interactable}, blocksRaycasts: {canvasGroup.blocksRaycasts}");
             }
             
             // CRITICAL DEBUG: Check ScrollRect viewport and content positioning
@@ -970,15 +864,15 @@ public class HomeBaseUI : MonoBehaviour
                 var viewport = scrollRect.viewport;
                 var content = scrollRect.content;
                 
-                Debug.Log($"[HomeBaseUI] DisplayDeck: ScrollRect found");
-                Debug.Log($"[HomeBaseUI] DisplayDeck: Viewport - Position: {viewport?.anchoredPosition}, Size: {viewport?.sizeDelta}, WorldCorners: {GetWorldCorners(viewport)}");
-                Debug.Log($"[HomeBaseUI] DisplayDeck: Content (DeckContainer) - Position: {content?.anchoredPosition}, Size: {content?.sizeDelta}, WorldCorners: {GetWorldCorners(content)}");
-                Debug.Log($"[HomeBaseUI] DisplayDeck: DeckContainer RectTransform - Position: {deckContainer.GetComponent<RectTransform>()?.anchoredPosition}, Size: {deckContainer.GetComponent<RectTransform>()?.sizeDelta}");
+                GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: ScrollRect found");
+                GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: Viewport - Position: {viewport?.anchoredPosition}, Size: {viewport?.sizeDelta}, WorldCorners: {GetWorldCorners(viewport)}");
+                GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: Content (DeckContainer) - Position: {content?.anchoredPosition}, Size: {content?.sizeDelta}, WorldCorners: {GetWorldCorners(content)}");
+                GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: DeckContainer RectTransform - Position: {deckContainer.GetComponent<RectTransform>()?.anchoredPosition}, Size: {deckContainer.GetComponent<RectTransform>()?.sizeDelta}");
             }
         }
         else
         {
-            Debug.LogError("[HomeBaseUI] DisplayDeck: No GridLayoutGroup found on deckContainer!");
+            GameLogger.LogError(LogCategory.UI, " DisplayDeck: No GridLayoutGroup found on deckContainer!");
         }
         
         // Use the currentDeck that was already loaded, don't overwrite it
@@ -987,7 +881,7 @@ public class HomeBaseUI : MonoBehaviour
         // Display current deck
         if (currentDeck != null && currentDeck.Count > 0)
         {
-            Debug.Log($"[HomeBaseUI] DisplayDeck: Displaying {currentDeck.Count} cards");
+            GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: Displaying {currentDeck.Count} cards");
             
             foreach (var card in currentDeck)
             {
@@ -999,7 +893,7 @@ public class HomeBaseUI : MonoBehaviour
             
             // Debug: Check how many children the deck container actually has after creating cards
             int actualChildCount = deckContainer.childCount;
-            Debug.Log($"[HomeBaseUI] DisplayDeck: After creating {currentDeck.Count} cards, deckContainer.childCount = {actualChildCount}");
+            GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: After creating {currentDeck.Count} cards, deckContainer.childCount = {actualChildCount}");
             
             // Debug: List all children to see what's actually in the container
             for (int i = 0; i < actualChildCount; i++)
@@ -1008,7 +902,7 @@ public class HomeBaseUI : MonoBehaviour
                 if (child != null)
                 {
                     var rectTransform = child.GetComponent<RectTransform>();
-                    Debug.Log($"[HomeBaseUI] DisplayDeck: Child {i}: {child.name}, Active: {child.gameObject.activeInHierarchy}, Layer: {child.gameObject.layer}, Position: {rectTransform?.localPosition}, AnchoredPosition: {rectTransform?.anchoredPosition}");
+                    GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: Child {i}: {child.name}, Active: {child.gameObject.activeInHierarchy}, Layer: {child.gameObject.layer}, Position: {rectTransform?.localPosition}, AnchoredPosition: {rectTransform?.anchoredPosition}");
                 }
             }
             
@@ -1017,14 +911,14 @@ public class HomeBaseUI : MonoBehaviour
             LayoutRebuilder.ForceRebuildLayoutImmediate(deckContainer.GetComponent<RectTransform>());
             
             // Debug: Check positions after layout rebuild
-            Debug.Log("[HomeBaseUI] DisplayDeck: After layout rebuild, checking card positions...");
+            GameLogger.LogVerbose(LogCategory.UI, " DisplayDeck: After layout rebuild, checking card positions...");
             for (int i = 0; i < deckContainer.childCount; i++)
             {
                 var child = deckContainer.GetChild(i);
                 if (child != null)
                 {
                     var rectTransform = child.GetComponent<RectTransform>();
-                    Debug.Log($"[HomeBaseUI] DisplayDeck: After rebuild - Child {i}: {child.name}, LocalPosition: {rectTransform?.localPosition}, AnchoredPosition: {rectTransform?.anchoredPosition}");
+                    GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: After rebuild - Child {i}: {child.name}, LocalPosition: {rectTransform?.localPosition}, AnchoredPosition: {rectTransform?.anchoredPosition}");
                 }
             }
             
@@ -1041,8 +935,8 @@ public class HomeBaseUI : MonoBehaviour
                                      ((currentDeck.Count - 1) * deckGridLayout.spacing.x) + 
                                      deckGridLayout.padding.left + deckGridLayout.padding.right;
                     
-                    Debug.Log($"[HomeBaseUI] DisplayDeck: Calculated totalWidth: {totalWidth} (cards: {currentDeck.Count}, cellSize.x: {deckGridLayout.cellSize.x}, spacing.x: {deckGridLayout.spacing.x}, padding: {deckGridLayout.padding.left + deckGridLayout.padding.right})");
-                    Debug.Log($"[HomeBaseUI] DisplayDeck: Content size before: {contentRect.sizeDelta}, after: new Vector2({totalWidth}, {contentRect.sizeDelta.y})");
+                    GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: Calculated totalWidth: {totalWidth} (cards: {currentDeck.Count}, cellSize.x: {deckGridLayout.cellSize.x}, spacing.x: {deckGridLayout.spacing.x}, padding: {deckGridLayout.padding.left + deckGridLayout.padding.right})");
+                    GameLogger.LogVerbose(LogCategory.UI, $" DisplayDeck: Content size before: {contentRect.sizeDelta}, after: new Vector2({totalWidth}, {contentRect.sizeDelta.y})");
                     
                     // Set content size to accommodate all cards
                     contentRect.sizeDelta = new Vector2(totalWidth, contentRect.sizeDelta.y);
@@ -1062,7 +956,7 @@ public class HomeBaseUI : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning($"[HomeBaseUI] DisplayDeck: currentDeck is null or empty. Count: {currentDeck?.Count ?? 0}");
+            GameLogger.LogWarning(LogCategory.UI, $" DisplayDeck: currentDeck is null or empty. Count: {currentDeck?.Count ?? 0}");
         }
         
         UpdateDeckCount();
@@ -1074,7 +968,7 @@ public class HomeBaseUI : MonoBehaviour
         {
             if (handContainer == null)
             {
-                Debug.LogError("[HomeBaseUI] Hand container is not assigned!");
+                GameLogger.LogError(LogCategory.UI, " Hand container is not assigned!");
                 return;
             }
 
@@ -1095,18 +989,18 @@ public class HomeBaseUI : MonoBehaviour
                         }
                         else
                         {
-                            Debug.LogWarning("[HomeBaseUI] Null card found in hand!");
+                            GameLogger.LogWarning(LogCategory.UI, " Null card found in hand!");
                         }
                     }
                 }
                 else
                 {
-                    Debug.LogWarning("[HomeBaseUI] Current hand is null!");
+                    GameLogger.LogWarning(LogCategory.UI, " Current hand is null!");
                 }
             }
             else
             {
-                Debug.LogError("[HomeBaseUI] PlayerDeckManager.Instance is null!");
+                GameLogger.LogError(LogCategory.UI, " PlayerDeckManager.Instance is null!");
             }
             
             // Now that cards are added, validate and fix the layout
@@ -1114,7 +1008,7 @@ public class HomeBaseUI : MonoBehaviour
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error in DisplayHand: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $" Error in DisplayHand: {e.Message}\n{e.StackTrace}");
         }
     }
     
@@ -1205,27 +1099,27 @@ public class HomeBaseUI : MonoBehaviour
         {
             if (cardPrefab == null || parent == null || card == null)
             {
-                Debug.LogError("[HomeBaseUI] Card prefab, parent transform, or card data is not assigned!");
+                GameLogger.LogError(LogCategory.UI, " Card prefab, parent transform, or card data is not assigned!");
                 return;
             }
 
-            Debug.Log($"[HomeBaseUI] CreateCardUI: Creating card '{card.cardName}' in parent '{parent.name}'");
+            GameLogger.LogVerbose(LogCategory.UI, $" CreateCardUI: Creating card '{card.cardName}' in parent '{parent.name}'");
             
             GameObject cardObj = Instantiate(cardPrefab, parent);
             if (cardObj != null)
             {
-                Debug.Log($"[HomeBaseUI] CreateCardUI: Card GameObject '{cardObj.name}' instantiated successfully");
+                GameLogger.LogVerbose(LogCategory.UI, $" CreateCardUI: Card GameObject '{cardObj.name}' instantiated successfully");
                 
                                     CardUI cardUI = cardObj.GetComponent<CardUI>();
                     if (cardUI != null)
                     {
                         // CRITICAL DEBUG: Check card data and components before initialization
-                        Debug.Log($"[HomeBaseUI] CreateCardUI: Card data - Name: '{card.cardName}', Description: '{card.description}', Icon: {card.icon != null}, EnergyCost: {card.energyCost}, Power: {card.basePower}");
+                        GameLogger.LogVerbose(LogCategory.UI, $" CreateCardUI: Card data - Name: '{card.cardName}', Description: '{card.description}', Icon: {card.icon != null}, EnergyCost: {card.energyCost}, Power: {card.basePower}");
                         
                         // Check if CardUI components are properly assigned
                         var cardImage = cardUI.GetComponent<Image>();
                         var nameText = cardUI.GetComponentInChildren<TextMeshProUGUI>();
-                        Debug.Log($"[HomeBaseUI] CreateCardUI: CardUI components - CardImage: {cardImage != null}, NameText: {nameText != null}");
+                        GameLogger.LogVerbose(LogCategory.UI, $" CreateCardUI: CardUI components - CardImage: {cardImage != null}, NameText: {nameText != null}");
                         
                         cardUI.Initialize(card);
                         cardUI.OnCardSelected += HandleCardSelection;
@@ -1246,14 +1140,14 @@ public class HomeBaseUI : MonoBehaviour
                     }
                     else
                     {
-                        Debug.LogWarning($"[HomeBaseUI] Card {card.cardName} missing Image component for pointer events!");
+                        GameLogger.LogWarning(LogCategory.UI, $" Card {card.cardName} missing Image component for pointer events!");
                     }
                     
                     // Check if the card has a RectTransform (required for UI positioning)
                     var rectTransform = cardUI.GetComponent<RectTransform>();
                     if (rectTransform == null)
                     {
-                        Debug.LogError($"[HomeBaseUI] Card {card.cardName} missing RectTransform component!");
+                        GameLogger.LogError(LogCategory.UI, $" Card {card.cardName} missing RectTransform component!");
                     }
                     else
                     {
@@ -1261,7 +1155,7 @@ public class HomeBaseUI : MonoBehaviour
                         ConfigureCardRectTransform(rectTransform, parent);
                         
                         // Debug: Log the card's position after creation
-                        Debug.Log($"[HomeBaseUI] CreateCardUI: Card '{card.cardName}' created successfully. Position - LocalPosition: {rectTransform.localPosition}, AnchoredPosition: {rectTransform.anchoredPosition}, SizeDelta: {rectTransform.sizeDelta}");
+                        GameLogger.LogVerbose(LogCategory.UI, $" CreateCardUI: Card '{card.cardName}' created successfully. Position - LocalPosition: {rectTransform.localPosition}, AnchoredPosition: {rectTransform.anchoredPosition}, SizeDelta: {rectTransform.sizeDelta}");
                     }
                     
                     // Ensure the card is active and visible
@@ -1276,21 +1170,21 @@ public class HomeBaseUI : MonoBehaviour
                         cardObj.layer = 5;
                     }
                     
-                    Debug.Log($"[HomeBaseUI] CreateCardUI: Card '{card.cardName}' created and configured successfully");
+                    GameLogger.LogVerbose(LogCategory.UI, $" CreateCardUI: Card '{card.cardName}' created and configured successfully");
                 }
                 else
                 {
-                    Debug.LogError($"[HomeBaseUI] CardUI component not found on prefab for {card.cardName}!");
+                    GameLogger.LogError(LogCategory.UI, $" CardUI component not found on prefab for {card.cardName}!");
                 }
             }
             else
             {
-                Debug.LogError($"[HomeBaseUI] Failed to instantiate card prefab for {card.cardName}!");
+                GameLogger.LogError(LogCategory.UI, $" Failed to instantiate card prefab for {card.cardName}!");
             }
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error in CreateCardUI: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $" Error in CreateCardUI: {e.Message}\n{e.StackTrace}");
         }
     }
     
@@ -1307,7 +1201,7 @@ public class HomeBaseUI : MonoBehaviour
                 // Ensure the GridLayoutGroup is enabled
                 if (!gridLayout.enabled)
                 {
-                    Debug.LogWarning($"[HomeBaseUI] ConfigureCardRectTransform: GridLayoutGroup on {parent.name} is disabled! Enabling it...");
+                    GameLogger.LogWarning(LogCategory.UI, $" ConfigureCardRectTransform: GridLayoutGroup on {parent.name} is disabled! Enabling it...");
                     gridLayout.enabled = true;
                 }
                 
@@ -1322,11 +1216,11 @@ public class HomeBaseUI : MonoBehaviour
                 cardRectTransform.anchorMax = new Vector2(0, 0);
                 cardRectTransform.pivot = new Vector2(0.5f, 0.5f);
                 
-                Debug.Log($"[HomeBaseUI] ConfigureCardRectTransform: Configured card '{cardRectTransform.name}' with size {cardRectTransform.sizeDelta}, GridLayoutGroup enabled: {gridLayout.enabled}, Initial anchoredPosition: {cardRectTransform.anchoredPosition}");
+                GameLogger.LogVerbose(LogCategory.UI, $" ConfigureCardRectTransform: Configured card '{cardRectTransform.name}' with size {cardRectTransform.sizeDelta}, GridLayoutGroup enabled: {gridLayout.enabled}, Initial anchoredPosition: {cardRectTransform.anchoredPosition}");
             }
             else
             {
-                Debug.LogWarning($"[HomeBaseUI] ConfigureCardRectTransform: Parent '{parent.name}' has no GridLayoutGroup, using default card size");
+                GameLogger.LogWarning(LogCategory.UI, $" ConfigureCardRectTransform: Parent '{parent.name}' has no GridLayoutGroup, using default card size");
                 // Fallback to default size if no GridLayoutGroup
                 cardRectTransform.sizeDelta = new Vector2(300, 400);
                 cardRectTransform.localPosition = Vector3.zero;
@@ -1334,7 +1228,7 @@ public class HomeBaseUI : MonoBehaviour
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error in ConfigureCardRectTransform: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $" Error in ConfigureCardRectTransform: {e.Message}\n{e.StackTrace}");
         }
     }
     
@@ -1356,7 +1250,7 @@ public class HomeBaseUI : MonoBehaviour
             var scrollRect = deckContainer.GetComponentInParent<ScrollRect>();
             if (scrollRect == null)
             {
-                Debug.LogError("[HomeBaseUI] FixScrollRectConfiguration: No ScrollRect found!");
+                GameLogger.LogError(LogCategory.UI, " FixScrollRectConfiguration: No ScrollRect found!");
                 return;
             }
             
@@ -1365,12 +1259,12 @@ public class HomeBaseUI : MonoBehaviour
             
             if (scrollRectTransform == null || viewport == null)
             {
-                Debug.LogError("[HomeBaseUI] FixScrollRectConfiguration: Missing ScrollRect RectTransform or viewport!");
+                GameLogger.LogError(LogCategory.UI, " FixScrollRectConfiguration: Missing ScrollRect RectTransform or viewport!");
                 return;
             }
             
-            Debug.Log($"[HomeBaseUI] FixScrollRectConfiguration: BEFORE - ScrollRect Position: {scrollRectTransform.anchoredPosition}, Size: {scrollRectTransform.sizeDelta}");
-            Debug.Log($"[HomeBaseUI] FixScrollRectConfiguration: BEFORE - Viewport Position: {viewport.anchoredPosition}, Size: {viewport.sizeDelta}");
+            GameLogger.LogVerbose(LogCategory.UI, $" FixScrollRectConfiguration: BEFORE - ScrollRect Position: {scrollRectTransform.anchoredPosition}, Size: {scrollRectTransform.sizeDelta}");
+            GameLogger.LogVerbose(LogCategory.UI, $" FixScrollRectConfiguration: BEFORE - Viewport Position: {viewport.anchoredPosition}, Size: {viewport.sizeDelta}");
             
             // Fix viewport positioning - should fill the ScrollRect area
             viewport.anchorMin = Vector2.zero;
@@ -1387,18 +1281,18 @@ public class HomeBaseUI : MonoBehaviour
             var viewportImage = viewport.GetComponent<Image>();
             if (viewportImage != null)
             {
-                Debug.Log($"[HomeBaseUI] FixScrollRectConfiguration: Viewport Image - Color: {viewportImage.color}, Maskable: {viewportImage.maskable}");
+                GameLogger.LogVerbose(LogCategory.UI, $" FixScrollRectConfiguration: Viewport Image - Color: {viewportImage.color}, Maskable: {viewportImage.maskable}");
                 
                 // Ensure viewport is not completely transparent
                 if (viewportImage.color.a == 0)
                 {
-                    Debug.LogWarning("[HomeBaseUI] FixScrollRectConfiguration: Viewport has alpha 0, making it slightly visible for masking...");
+                    GameLogger.LogWarning(LogCategory.UI, " FixScrollRectConfiguration: Viewport has alpha 0, making it slightly visible for masking...");
                     viewportImage.color = new Color(viewportImage.color.r, viewportImage.color.g, viewportImage.color.b, 0.01f);
                 }
             }
             
-            Debug.Log($"[HomeBaseUI] FixScrollRectConfiguration: AFTER - ScrollRect Position: {scrollRectTransform.anchoredPosition}, Size: {scrollRectTransform.sizeDelta}");
-            Debug.Log($"[HomeBaseUI] FixScrollRectConfiguration: AFTER - Viewport Position: {viewport.anchoredPosition}, Size: {viewport.sizeDelta}");
+            GameLogger.LogVerbose(LogCategory.UI, $" FixScrollRectConfiguration: AFTER - ScrollRect Position: {scrollRectTransform.anchoredPosition}, Size: {scrollRectTransform.sizeDelta}");
+            GameLogger.LogVerbose(LogCategory.UI, $" FixScrollRectConfiguration: AFTER - Viewport Position: {viewport.anchoredPosition}, Size: {viewport.sizeDelta}");
             
             // Force layout update
             Canvas.ForceUpdateCanvases();
@@ -1407,7 +1301,7 @@ public class HomeBaseUI : MonoBehaviour
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error in FixScrollRectConfiguration: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $" Error in FixScrollRectConfiguration: {e.Message}\n{e.StackTrace}");
         }
     }
     
@@ -1422,7 +1316,7 @@ public class HomeBaseUI : MonoBehaviour
             var scrollRect = deckContainer.GetComponentInParent<ScrollRect>();
             if (scrollRect == null)
             {
-                Debug.LogError("[HomeBaseUI] FixDeckContainerPositioning: No ScrollRect found!");
+                GameLogger.LogError(LogCategory.UI, " FixDeckContainerPositioning: No ScrollRect found!");
                 return;
             }
             
@@ -1431,12 +1325,12 @@ public class HomeBaseUI : MonoBehaviour
             
             if (deckRectTransform == null || viewport == null)
             {
-                Debug.LogError("[HomeBaseUI] FixDeckContainerPositioning: Missing RectTransform or viewport!");
+                GameLogger.LogError(LogCategory.UI, " FixDeckContainerPositioning: Missing RectTransform or viewport!");
                 return;
             }
             
-            Debug.Log($"[HomeBaseUI] FixDeckContainerPositioning: BEFORE - DeckContainer Position: {deckRectTransform.anchoredPosition}, Size: {deckRectTransform.sizeDelta}");
-            Debug.Log($"[HomeBaseUI] FixDeckContainerPositioning: BEFORE - Viewport Position: {viewport.anchoredPosition}, Size: {viewport.sizeDelta}");
+            GameLogger.LogVerbose(LogCategory.UI, $" FixDeckContainerPositioning: BEFORE - DeckContainer Position: {deckRectTransform.anchoredPosition}, Size: {deckRectTransform.sizeDelta}");
+            GameLogger.LogVerbose(LogCategory.UI, $" FixDeckContainerPositioning: BEFORE - Viewport Position: {viewport.anchoredPosition}, Size: {viewport.sizeDelta}");
             
             // Ensure the DeckContainer is positioned at the top-left of the viewport
             deckRectTransform.anchorMin = new Vector2(0, 1);
@@ -1457,30 +1351,30 @@ public class HomeBaseUI : MonoBehaviour
                 
                 deckRectTransform.sizeDelta = new Vector2(requiredWidth, requiredHeight);
                 
-                Debug.Log($"[HomeBaseUI] FixDeckContainerPositioning: Set DeckContainer size to {requiredWidth} x {requiredHeight}");
+                GameLogger.LogVerbose(LogCategory.UI, $" FixDeckContainerPositioning: Set DeckContainer size to {requiredWidth} x {requiredHeight}");
             }
             
             // Force layout update
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate(deckRectTransform);
             
-            Debug.Log($"[HomeBaseUI] FixDeckContainerPositioning: AFTER - DeckContainer Position: {deckRectTransform.anchoredPosition}, Size: {deckRectTransform.sizeDelta}");
+            GameLogger.LogVerbose(LogCategory.UI, $" FixDeckContainerPositioning: AFTER - DeckContainer Position: {deckRectTransform.anchoredPosition}, Size: {deckRectTransform.sizeDelta}");
             
             // Final check: log card positions after positioning fix
-            Debug.Log("[HomeBaseUI] FixDeckContainerPositioning: Final card positions:");
+            GameLogger.LogVerbose(LogCategory.UI, " FixDeckContainerPositioning: Final card positions:");
             for (int i = 0; i < deckContainer.childCount; i++)
             {
                 var child = deckContainer.GetChild(i);
                 if (child != null)
                 {
                     var childRect = child.GetComponent<RectTransform>();
-                    Debug.Log($"[HomeBaseUI] FixDeckContainerPositioning: Card {i}: {child.name}, LocalPosition: {childRect?.localPosition}, AnchoredPosition: {childRect?.anchoredPosition}, WorldPosition: {child.position}");
+                    GameLogger.LogVerbose(LogCategory.UI, $" FixDeckContainerPositioning: Card {i}: {child.name}, LocalPosition: {childRect?.localPosition}, AnchoredPosition: {childRect?.anchoredPosition}, WorldPosition: {child.position}");
                 }
             }
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error in FixDeckContainerPositioning: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $" Error in FixDeckContainerPositioning: {e.Message}\n{e.StackTrace}");
         }
     }
     
@@ -1510,7 +1404,7 @@ public class HomeBaseUI : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning($"[HomeBaseUI] Could not find CardUI for selected card: {card.cardName}");
+            GameLogger.LogWarning(LogCategory.UI, $" Could not find CardUI for selected card: {card.cardName}");
         }
     }
     
@@ -1656,11 +1550,11 @@ public class HomeBaseUI : MonoBehaviour
     
     private void HandleCardDragEnded(CardUI cardUI)
     {
-        Debug.Log($"[HomeBaseUI] HandleCardDragEnded called for {cardUI?.CardData?.cardName}");
+        GameLogger.LogVerbose(LogCategory.UI, $" HandleCardDragEnded called for {cardUI?.CardData?.cardName}");
         
         // Use the tracked original container from when drag started
         Transform originalContainer = draggedCardOriginalContainer;
-        Debug.Log($"[HomeBaseUI] Card's original container (tracked): {originalContainer?.name}");
+        GameLogger.LogVerbose(LogCategory.UI, $" Card's original container (tracked): {originalContainer?.name}");
         
         // Hide both container highlights
         if (handContainerHighlight != null)
@@ -1677,62 +1571,62 @@ public class HomeBaseUI : MonoBehaviour
         
         // Debug: Log current mouse position and container states
         Vector2 mousePosition = Input.mousePosition;
-        Debug.Log($"[HomeBaseUI] Mouse position: {mousePosition}");
-        Debug.Log($"[HomeBaseUI] Hand container: {handContainer != null}, Deck container: {deckContainer != null}");
+        GameLogger.LogVerbose(LogCategory.UI, $" Mouse position: {mousePosition}");
+        GameLogger.LogVerbose(LogCategory.UI, $" Hand container: {handContainer != null}, Deck container: {deckContainer != null}");
         
         // Try both detection methods for better reliability
         bool overHand = IsCardOverHandContainer(cardUI) || IsCardOverContainerAlternative(handContainer);
         bool overDeck = IsCardOverDeckContainer(cardUI) || IsCardOverContainerAlternative(deckContainer);
         
-        Debug.Log($"[HomeBaseUI] Detection results - overHand: {overHand}, overDeck: {overDeck}");
+        GameLogger.LogVerbose(LogCategory.UI, $" Detection results - overHand: {overHand}, overDeck: {overDeck}");
         
         // If both containers are detected, prioritize hand container (more common use case)
         if (overHand && overDeck)
         {
-            Debug.Log($"[HomeBaseUI] Both containers detected, prioritizing hand container");
+            GameLogger.LogVerbose(LogCategory.UI, $" Both containers detected, prioritizing hand container");
             overDeck = false;
         }
         
         if (overHand)
         {
-            Debug.Log($"[HomeBaseUI] Card detected over hand container, moving to hand");
+            GameLogger.LogVerbose(LogCategory.UI, $" Card detected over hand container, moving to hand");
             int insertIndex = GetInsertIndexFromMouse(handContainer, Input.mousePosition);
-            Debug.Log($"[HomeBaseUI] Insert index for hand: {insertIndex}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Insert index for hand: {insertIndex}");
             
             // Check if card GameObject is already in hand container (reordering within hand)
             if (cardUI.transform.parent == handContainer)
             {
-                Debug.Log($"[HomeBaseUI] Reordering card within hand");
+                GameLogger.LogVerbose(LogCategory.UI, $" Reordering card within hand");
                 ReorderCardInHand(cardUI.CardData, insertIndex);
             }
             else
             {
-                Debug.Log($"[HomeBaseUI] Moving card from deck to hand");
+                GameLogger.LogVerbose(LogCategory.UI, $" Moving card from deck to hand");
                 MoveCardToHand(cardUI.CardData, insertIndex);
             }
         }
         // Check if the card was dropped over the deck container (hand to deck)
         else if (overDeck)
         {
-            Debug.Log($"[HomeBaseUI] Card detected over deck container, moving to deck");
+            GameLogger.LogVerbose(LogCategory.UI, $" Card detected over deck container, moving to deck");
             int insertIndex = GetInsertIndexFromMouse(deckContainer, Input.mousePosition);
-            Debug.Log($"[HomeBaseUI] Insert index for deck: {insertIndex}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Insert index for deck: {insertIndex}");
             
             // Check if card GameObject is already in deck container (reordering within deck)
             if (cardUI.transform.parent == deckContainer)
             {
-                Debug.Log($"[HomeBaseUI] Reordering card within deck");
+                GameLogger.LogVerbose(LogCategory.UI, $" Reordering card within deck");
                 ReorderCardInDeck(cardUI.CardData, insertIndex);
             }
             else
             {
-                Debug.Log($"[HomeBaseUI] Moving card from hand to deck");
+                GameLogger.LogVerbose(LogCategory.UI, $" Moving card from hand to deck");
                 MoveCardToDeck(cardUI.CardData, insertIndex);
             }
         }
         else
         {
-            Debug.Log($"[HomeBaseUI] Card not over any container, returning to original");
+            GameLogger.LogVerbose(LogCategory.UI, $" Card not over any container, returning to original");
             // Return card to its original container if dropped outside
             ReturnCardToOriginalContainer(cardUI, originalContainer);
         }
@@ -1744,19 +1638,19 @@ public class HomeBaseUI : MonoBehaviour
         draggedCardOriginalContainer = null; // Clear the tracked container
         HideInsertionIndicator();
         
-        Debug.Log($"[HomeBaseUI] HandleCardDragEnded completed for {cardUI?.CardData?.cardName}");
+        GameLogger.LogVerbose(LogCategory.UI, $" HandleCardDragEnded completed for {cardUI?.CardData?.cardName}");
     }
     
     private void ReturnCardToOriginalContainer(CardUI cardUI, Transform originalContainer)
     {
         if (cardUI == null) return;
         
-        Debug.Log($"[HomeBaseUI] ReturnCardToOriginalContainer called for {cardUI.CardData?.cardName} to {originalContainer?.name}");
+        GameLogger.LogVerbose(LogCategory.UI, $" ReturnCardToOriginalContainer called for {cardUI.CardData?.cardName} to {originalContainer?.name}");
         
         // If the card is not in its original container, move it back
         if (cardUI.transform.parent != originalContainer)
         {
-            Debug.Log($"[HomeBaseUI] Moving card back to original container: {originalContainer?.name}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Moving card back to original container: {originalContainer?.name}");
             
             // Determine the insert index (usually at the end)
             int insertIndex = originalContainer != null ? originalContainer.childCount : 0;
@@ -1777,16 +1671,16 @@ public class HomeBaseUI : MonoBehaviour
                     ReorderCardsInContainer(deckContainer, "Deck");
                 }
                 
-                Debug.Log($"[HomeBaseUI] Card successfully returned to {originalContainer.name}");
+                GameLogger.LogVerbose(LogCategory.UI, $" Card successfully returned to {originalContainer.name}");
             }
             else
             {
-                Debug.LogWarning($"[HomeBaseUI] Original container is null, cannot return card");
+                GameLogger.LogWarning(LogCategory.UI, $" Original container is null, cannot return card");
             }
         }
         else
         {
-            Debug.Log($"[HomeBaseUI] Card is already in original container, just reordering");
+            GameLogger.LogVerbose(LogCategory.UI, $" Card is already in original container, just reordering");
             // Card is already in the right place, just reorder it
             if (originalContainer == handContainer)
             {
@@ -1803,7 +1697,7 @@ public class HomeBaseUI : MonoBehaviour
     {
         if (handContainer == null) 
         {
-            Debug.LogWarning("[HomeBaseUI] IsCardOverHandContainer: handContainer is null");
+            GameLogger.LogWarning(LogCategory.UI, " IsCardOverHandContainer: handContainer is null");
             return false;
         }
         
@@ -1811,28 +1705,28 @@ public class HomeBaseUI : MonoBehaviour
         RectTransform handRect = handContainer.GetComponent<RectTransform>();
         if (handRect == null) 
         {
-            Debug.LogWarning("[HomeBaseUI] IsCardOverHandContainer: handRect is null");
+            GameLogger.LogWarning(LogCategory.UI, " IsCardOverHandContainer: handRect is null");
             return false;
         }
         
         // Use the current mouse position instead of the card's position
         Vector2 mousePosition = Input.mousePosition;
-        Debug.Log($"[HomeBaseUI] IsCardOverHandContainer: Mouse position: {mousePosition}");
+        GameLogger.LogVerbose(LogCategory.UI, $" IsCardOverHandContainer: Mouse position: {mousePosition}");
         
         // Convert screen position to local position in hand container
         Vector2 localPoint;
         if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(handRect, mousePosition, null, out localPoint))
         {
-            Debug.LogWarning("[HomeBaseUI] IsCardOverHandContainer: Failed to convert screen point to local point");
+            GameLogger.LogWarning(LogCategory.UI, " IsCardOverHandContainer: Failed to convert screen point to local point");
             return false;
         }
         
-        Debug.Log($"[HomeBaseUI] IsCardOverHandContainer: Local point: {localPoint}");
-        Debug.Log($"[HomeBaseUI] IsCardOverHandContainer: Hand rect bounds: {handRect.rect}");
+        GameLogger.LogVerbose(LogCategory.UI, $" IsCardOverHandContainer: Local point: {localPoint}");
+        GameLogger.LogVerbose(LogCategory.UI, $" IsCardOverHandContainer: Hand rect bounds: {handRect.rect}");
         
         // Check if the point is within the hand container bounds
         bool isOver = handRect.rect.Contains(localPoint);
-        Debug.Log($"[HomeBaseUI] IsCardOverHandContainer: Result: {isOver}");
+        GameLogger.LogVerbose(LogCategory.UI, $" IsCardOverHandContainer: Result: {isOver}");
         return isOver;
     }
     
@@ -1840,7 +1734,7 @@ public class HomeBaseUI : MonoBehaviour
     {
         if (deckContainer == null) 
         {
-            Debug.LogWarning("[HomeBaseUI] IsCardOverDeckContainer: deckContainer is null");
+            GameLogger.LogWarning(LogCategory.UI, " IsCardOverDeckContainer: deckContainer is null");
             return false;
         }
         
@@ -1848,28 +1742,28 @@ public class HomeBaseUI : MonoBehaviour
         RectTransform deckRect = deckContainer.GetComponent<RectTransform>();
         if (deckRect == null) 
         {
-            Debug.LogWarning("[HomeBaseUI] IsCardOverDeckContainer: deckRect is null");
+            GameLogger.LogWarning(LogCategory.UI, " IsCardOverDeckContainer: deckRect is null");
             return false;
         }
         
         // Use the current mouse position instead of the card's position
         Vector2 mousePosition = Input.mousePosition;
-        Debug.Log($"[HomeBaseUI] IsCardOverDeckContainer: Mouse position: {mousePosition}");
+        GameLogger.LogVerbose(LogCategory.UI, $" IsCardOverDeckContainer: Mouse position: {mousePosition}");
         
         // Convert screen position to local position in deck container
         Vector2 localPoint;
         if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(deckRect, mousePosition, null, out localPoint))
         {
-            Debug.LogWarning("[HomeBaseUI] IsCardOverDeckContainer: Failed to convert screen point to local point");
+            GameLogger.LogWarning(LogCategory.UI, " IsCardOverDeckContainer: Failed to convert screen point to local point");
             return false;
         }
         
-        Debug.Log($"[HomeBaseUI] IsCardOverDeckContainer: Local point: {localPoint}");
-        Debug.Log($"[HomeBaseUI] IsCardOverDeckContainer: Deck rect bounds: {deckRect.rect}");
+        GameLogger.LogVerbose(LogCategory.UI, $" IsCardOverDeckContainer: Local point: {localPoint}");
+        GameLogger.LogVerbose(LogCategory.UI, $" IsCardOverDeckContainer: Deck rect bounds: {deckRect.rect}");
         
         // Check if the point is within the deck container bounds
         bool isOver = deckRect.rect.Contains(localPoint);
-        Debug.Log($"[HomeBaseUI] IsCardOverDeckContainer: Result: {isOver}");
+        GameLogger.LogVerbose(LogCategory.UI, $" IsCardOverDeckContainer: Result: {isOver}");
         return isOver;
     }
     
@@ -1878,41 +1772,41 @@ public class HomeBaseUI : MonoBehaviour
     {
         if (container == null) 
         {
-            Debug.LogWarning("[HomeBaseUI] IsCardOverContainerAlternative: container is null");
+            GameLogger.LogWarning(LogCategory.UI, " IsCardOverContainerAlternative: container is null");
             return false;
         }
         
         RectTransform containerRect = container.GetComponent<RectTransform>();
         if (containerRect == null) 
         {
-            Debug.LogWarning("[HomeBaseUI] IsCardOverContainerAlternative: containerRect is null");
+            GameLogger.LogWarning(LogCategory.UI, " IsCardOverContainerAlternative: containerRect is null");
             return false;
         }
         
         Vector2 mousePosition = Input.mousePosition;
-        Debug.Log($"[HomeBaseUI] IsCardOverContainerAlternative: Mouse position: {mousePosition}");
-        Debug.Log($"[HomeBaseUI] IsCardOverContainerAlternative: Container: {container.name}");
+        GameLogger.LogVerbose(LogCategory.UI, $" IsCardOverContainerAlternative: Mouse position: {mousePosition}");
+        GameLogger.LogVerbose(LogCategory.UI, $" IsCardOverContainerAlternative: Container: {container.name}");
         
         bool isOver = RectTransformUtility.RectangleContainsScreenPoint(containerRect, mousePosition);
-        Debug.Log($"[HomeBaseUI] IsCardOverContainerAlternative: Result: {isOver}");
+        GameLogger.LogVerbose(LogCategory.UI, $" IsCardOverContainerAlternative: Result: {isOver}");
         
         return isOver;
     }
     
     private void MoveCardToHand(CardSO card, int insertIndex)
     {
-        Debug.Log($"[HomeBaseUI] MoveCardToHand called for {card?.cardName} at index {insertIndex}");
+        GameLogger.LogVerbose(LogCategory.UI, $" MoveCardToHand called for {card?.cardName} at index {insertIndex}");
         
         if (card == null) 
         {
-            Debug.LogWarning("[HomeBaseUI] MoveCardToHand: card is null");
+            GameLogger.LogWarning(LogCategory.UI, " MoveCardToHand: card is null");
             return;
         }
         
         // Validate insert index and ensure it's within bounds
         if (insertIndex < 0)
         {
-            Debug.LogWarning($"[HomeBaseUI] Invalid insert index: {insertIndex}, clamping to 0");
+            GameLogger.LogWarning(LogCategory.UI, $" Invalid insert index: {insertIndex}, clamping to 0");
             insertIndex = 0;
         }
         
@@ -1920,12 +1814,12 @@ public class HomeBaseUI : MonoBehaviour
         int currentHandSize = selectedHand.Count;
         if (insertIndex > currentHandSize)
         {
-            Debug.LogWarning($"[HomeBaseUI] Insert index {insertIndex} exceeds hand size {currentHandSize}, clamping to {currentHandSize}");
+            GameLogger.LogWarning(LogCategory.UI, $" Insert index {insertIndex} exceeds hand size {currentHandSize}, clamping to {currentHandSize}");
             insertIndex = currentHandSize;
         }
         
-        Debug.Log($"[HomeBaseUI] Current deck count: {currentDeck.Count}");
-        Debug.Log($"[HomeBaseUI] Current hand count: {selectedHand.Count}");
+        GameLogger.LogVerbose(LogCategory.UI, $" Current deck count: {currentDeck.Count}");
+        GameLogger.LogVerbose(LogCategory.UI, $" Current hand count: {selectedHand.Count}");
         
         // Check if card is in deck (either currentDeck or PlayerDeckManager's deck)
         bool cardInDeck = currentDeck.Contains(card);
@@ -1933,16 +1827,16 @@ public class HomeBaseUI : MonoBehaviour
         {
             var managerDeck = PlayerDeckManager.Instance.GetCurrentDeck();
             cardInDeck = managerDeck.Contains(card);
-            Debug.Log($"[HomeBaseUI] Card found in PlayerDeckManager deck: {cardInDeck}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Card found in PlayerDeckManager deck: {cardInDeck}");
         }
         
         if (!cardInDeck) 
         {
-            Debug.LogWarning($"[HomeBaseUI] Card {card.cardName} not found in deck, cannot move to hand");
+            GameLogger.LogWarning(LogCategory.UI, $" Card {card.cardName} not found in deck, cannot move to hand");
             return;
         }
         
-        Debug.Log($"[HomeBaseUI] Removing card from deck and adding to hand");
+        GameLogger.LogVerbose(LogCategory.UI, $" Removing card from deck and adding to hand");
         
         // Remove from deck and add to hand at specific position
         currentDeck.Remove(card);
@@ -1957,7 +1851,7 @@ public class HomeBaseUI : MonoBehaviour
             // Ensure insert index is within bounds
             insertIndex = Mathf.Clamp(insertIndex, 0, selectedHand.Count);
             selectedHand.Insert(insertIndex, card);
-            Debug.Log($"[HomeBaseUI] Added card to selectedHand at index {insertIndex}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Added card to selectedHand at index {insertIndex}");
         }
         else
         {
@@ -1965,10 +1859,10 @@ public class HomeBaseUI : MonoBehaviour
             selectedHand.Remove(card);
             insertIndex = Mathf.Clamp(insertIndex, 0, selectedHand.Count);
             selectedHand.Insert(insertIndex, card);
-            Debug.Log($"[HomeBaseUI] Reordered card in selectedHand to index {insertIndex}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Reordered card in selectedHand to index {insertIndex}");
         }
         
-        Debug.Log($"[HomeBaseUI] Moving GameObject to hand container");
+        GameLogger.LogVerbose(LogCategory.UI, $" Moving GameObject to hand container");
         
         // Move the GameObject
         MoveCardGameObjectToContainer(card, deckContainer, handContainer, insertIndex);
@@ -1977,31 +1871,31 @@ public class HomeBaseUI : MonoBehaviour
         CardUI movedCardUI = FindCardUIInContainer(card, handContainer);
         if (movedCardUI != null)
         {
-            Debug.Log($"[HomeBaseUI] Card GameObject parent after move: {movedCardUI.transform.parent?.name}");
-            Debug.Log($"[HomeBaseUI] Card GameObject sibling index after move: {movedCardUI.transform.GetSiblingIndex()}");
-            Debug.Log($"[HomeBaseUI] Card GameObject position after move: {movedCardUI.transform.localPosition}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Card GameObject parent after move: {movedCardUI.transform.parent?.name}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Card GameObject sibling index after move: {movedCardUI.transform.GetSiblingIndex()}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Card GameObject position after move: {movedCardUI.transform.localPosition}");
         }
         else
         {
-            Debug.LogWarning($"[HomeBaseUI] Could not find moved card in hand container for verification");
+            GameLogger.LogWarning(LogCategory.UI, $" Could not find moved card in hand container for verification");
         }
         
         // Also verify the card is no longer in the deck container
         CardUI deckCardUI = FindCardUIInContainer(card, deckContainer);
         if (deckCardUI != null)
         {
-            Debug.LogWarning($"[HomeBaseUI] Card is still found in deck container after move attempt!");
+            GameLogger.LogWarning(LogCategory.UI, $" Card is still found in deck container after move attempt!");
         }
         else
         {
-            Debug.Log($"[HomeBaseUI] Card successfully removed from deck container");
+            GameLogger.LogVerbose(LogCategory.UI, $" Card successfully removed from deck container");
         }
         
         // Update counts
         UpdateDeckCount();
         UpdateHandCount();
         
-        Debug.Log($"[HomeBaseUI] MoveCardToHand completed. New deck count: {currentDeck.Count}, New hand count: {selectedHand.Count}");
+        GameLogger.LogVerbose(LogCategory.UI, $" MoveCardToHand completed. New deck count: {currentDeck.Count}, New hand count: {selectedHand.Count}");
         
         // Update requirement text if starting hand panel is active
         if (startingHandRequirementPanel != null && startingHandRequirementPanel.activeInHierarchy)
@@ -2011,11 +1905,11 @@ public class HomeBaseUI : MonoBehaviour
             // Automatically enable explore button if 5 cards are selected
             if (selectedHand.Count == 5 && !hasConfirmedStartingHand)
             {
-                Debug.Log("[HomeBaseUI] 5 cards selected, automatically enabling explore button");
+                GameLogger.LogVerbose(LogCategory.UI, " 5 cards selected, automatically enabling explore button");
                 if (exploreMapButton != null)
                 {
                     exploreMapButton.interactable = true;
-                    Debug.Log("[HomeBaseUI] Explore button enabled automatically");
+                    GameLogger.LogVerbose(LogCategory.UI, " Explore button enabled automatically");
                 }
             }
         }
@@ -2031,7 +1925,7 @@ public class HomeBaseUI : MonoBehaviour
         // Validate insert index
         if (insertIndex < 0)
         {
-            Debug.LogWarning($"[HomeBaseUI] Invalid insert index: {insertIndex}, clamping to 0");
+            GameLogger.LogWarning(LogCategory.UI, $" Invalid insert index: {insertIndex}, clamping to 0");
             insertIndex = 0;
         }
         
@@ -2082,11 +1976,11 @@ public class HomeBaseUI : MonoBehaviour
             // Automatically enable explore button if 5 cards are selected
             if (selectedHand.Count == 5 && !hasConfirmedStartingHand)
             {
-                Debug.Log("[HomeBaseUI] 5 cards selected, automatically enabling explore button");
+                GameLogger.LogVerbose(LogCategory.UI, " 5 cards selected, automatically enabling explore button");
                 if (exploreMapButton != null)
                 {
                     exploreMapButton.interactable = true;
-                    Debug.Log("[HomeBaseUI] Explore button enabled automatically");
+                    GameLogger.LogVerbose(LogCategory.UI, " Explore button enabled automatically");
                 }
             }
         }
@@ -2097,45 +1991,45 @@ public class HomeBaseUI : MonoBehaviour
     
     private void MoveCardGameObjectToContainer(CardSO card, Transform fromContainer, Transform toContainer, int insertIndex)
     {
-        Debug.Log($"[HomeBaseUI] MoveCardGameObjectToContainer called for {card?.cardName} from {fromContainer?.name} to {toContainer?.name} at index {insertIndex}");
+        GameLogger.LogVerbose(LogCategory.UI, $" MoveCardGameObjectToContainer called for {card?.cardName} from {fromContainer?.name} to {toContainer?.name} at index {insertIndex}");
         
         if (card == null || fromContainer == null || toContainer == null) 
         {
-            Debug.LogWarning($"[HomeBaseUI] MoveCardGameObjectToContainer: Invalid parameters - card: {card != null}, fromContainer: {fromContainer != null}, toContainer: {toContainer != null}");
+            GameLogger.LogWarning(LogCategory.UI, $" MoveCardGameObjectToContainer: Invalid parameters - card: {card != null}, fromContainer: {fromContainer != null}, toContainer: {toContainer != null}");
             return;
         }
         
         // Validate insert index
         if (insertIndex < 0)
         {
-            Debug.LogWarning($"[HomeBaseUI] Invalid insert index: {insertIndex}, clamping to 0");
+            GameLogger.LogWarning(LogCategory.UI, $" Invalid insert index: {insertIndex}, clamping to 0");
             insertIndex = 0;
         }
         
-        Debug.Log($"[HomeBaseUI] Searching for CardUI in fromContainer {fromContainer.name}");
+        GameLogger.LogVerbose(LogCategory.UI, $" Searching for CardUI in fromContainer {fromContainer.name}");
         CardUI[] cardUIs = fromContainer.GetComponentsInChildren<CardUI>();
-        Debug.Log($"[HomeBaseUI] Found {cardUIs.Length} CardUI components in fromContainer");
+        GameLogger.LogVerbose(LogCategory.UI, $" Found {cardUIs.Length} CardUI components in fromContainer");
         
         foreach (var cardUI in cardUIs)
         {
-            Debug.Log($"[HomeBaseUI] Checking CardUI: {cardUI?.CardData?.cardName} against target: {card?.cardName}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Checking CardUI: {cardUI?.CardData?.cardName} against target: {card?.cardName}");
             if (cardUI.CardData == card)
             {
-                Debug.Log($"[HomeBaseUI] Found matching CardUI, moving GameObject");
+                GameLogger.LogVerbose(LogCategory.UI, $" Found matching CardUI, moving GameObject");
                 
                 // Store original parent for debugging
                 Transform originalParent = cardUI.transform.parent;
-                Debug.Log($"[HomeBaseUI] Original parent: {originalParent?.name}");
+                GameLogger.LogVerbose(LogCategory.UI, $" Original parent: {originalParent?.name}");
                 
                 cardUI.transform.SetParent(toContainer, false);
-                Debug.Log($"[HomeBaseUI] GameObject parent changed to: {cardUI.transform.parent?.name}");
+                GameLogger.LogVerbose(LogCategory.UI, $" GameObject parent changed to: {cardUI.transform.parent?.name}");
                 
                 // Ensure insert index is within bounds
                 insertIndex = Mathf.Clamp(insertIndex, 0, toContainer.childCount);
-                Debug.Log($"[HomeBaseUI] Setting sibling index to: {insertIndex}");
+                GameLogger.LogVerbose(LogCategory.UI, $" Setting sibling index to: {insertIndex}");
                 cardUI.transform.SetSiblingIndex(insertIndex);
                 
-                Debug.Log($"[HomeBaseUI] GameObject moved successfully");
+                GameLogger.LogVerbose(LogCategory.UI, $" GameObject moved successfully");
                 
                 // After moving the card, reorder all cards in the target container
                 ReorderCardsInContainer(toContainer, toContainer == handContainer ? "Hand" : "Deck");
@@ -2143,50 +2037,50 @@ public class HomeBaseUI : MonoBehaviour
             }
         }
         
-        Debug.LogWarning($"[HomeBaseUI] No CardUI found for card {card?.cardName} in fromContainer {fromContainer?.name}");
+        GameLogger.LogWarning(LogCategory.UI, $" No CardUI found for card {card?.cardName} in fromContainer {fromContainer?.name}");
     }
     
     private void ReorderCardInHand(CardSO card, int newIndex)
     {
         if (card == null) return;
         
-        Debug.Log($"[HomeBaseUI] ReorderCardInHand called for {card?.cardName} to index {newIndex}");
+        GameLogger.LogVerbose(LogCategory.UI, $" ReorderCardInHand called for {card?.cardName} to index {newIndex}");
         
         // Validate new index
         if (newIndex < 0)
         {
-            Debug.LogWarning($"[HomeBaseUI] Invalid new index: {newIndex}, clamping to 0");
+            GameLogger.LogWarning(LogCategory.UI, $" Invalid new index: {newIndex}, clamping to 0");
             newIndex = 0;
         }
         
         // Remove from current position and insert at new position
         int oldIndex = selectedHand.IndexOf(card);
-        Debug.Log($"[HomeBaseUI] Card found in selectedHand at index {oldIndex}");
+        GameLogger.LogVerbose(LogCategory.UI, $" Card found in selectedHand at index {oldIndex}");
         
         selectedHand.Remove(card);
         newIndex = Mathf.Clamp(newIndex, 0, selectedHand.Count);
         selectedHand.Insert(newIndex, card);
         
-        Debug.Log($"[HomeBaseUI] Card moved in selectedHand from index {oldIndex} to {newIndex}");
+        GameLogger.LogVerbose(LogCategory.UI, $" Card moved in selectedHand from index {oldIndex} to {newIndex}");
         
         // Update PlayerDeckManager
         if (PlayerDeckManager.Instance != null)
         {
             PlayerDeckManager.Instance.SetCurrentHand(selectedHand);
-            Debug.Log($"[HomeBaseUI] Updated PlayerDeckManager with new hand order");
+            GameLogger.LogVerbose(LogCategory.UI, $" Updated PlayerDeckManager with new hand order");
         }
         
         // Move the GameObject to the new position
         CardUI[] cardUIs = handContainer.GetComponentsInChildren<CardUI>();
-        Debug.Log($"[HomeBaseUI] Found {cardUIs.Length} CardUI components in hand container");
+        GameLogger.LogVerbose(LogCategory.UI, $" Found {cardUIs.Length} CardUI components in hand container");
         
         foreach (var cardUI in cardUIs)
         {
             if (cardUI.CardData == card)
             {
-                Debug.Log($"[HomeBaseUI] Found matching CardUI, setting sibling index to {newIndex}");
+                GameLogger.LogVerbose(LogCategory.UI, $" Found matching CardUI, setting sibling index to {newIndex}");
                 cardUI.transform.SetSiblingIndex(newIndex);
-                Debug.Log($"[HomeBaseUI] CardUI sibling index set to {cardUI.transform.GetSiblingIndex()}");
+                GameLogger.LogVerbose(LogCategory.UI, $" CardUI sibling index set to {cardUI.transform.GetSiblingIndex()}");
                 break;
             }
         }
@@ -2195,7 +2089,7 @@ public class HomeBaseUI : MonoBehaviour
         ReorderCardsInContainer(handContainer, "Hand");
         UpdateHandCount();
         
-        Debug.Log($"[HomeBaseUI] ReorderCardInHand completed for {card?.cardName}");
+        GameLogger.LogVerbose(LogCategory.UI, $" ReorderCardInHand completed for {card?.cardName}");
     }
     
     private void ReorderCardInDeck(CardSO card, int newIndex)
@@ -2205,7 +2099,7 @@ public class HomeBaseUI : MonoBehaviour
         // Validate new index
         if (newIndex < 0)
         {
-            Debug.LogWarning($"[HomeBaseUI] Invalid new index: {newIndex}, clamping to 0");
+            GameLogger.LogWarning(LogCategory.UI, $" Invalid new index: {newIndex}, clamping to 0");
             newIndex = 0;
         }
         
@@ -2267,7 +2161,7 @@ public class HomeBaseUI : MonoBehaviour
             else
             {
                 handCountText.text = "Hand: 0/5"; // Fixed: Changed from 4 to 5 to match starting hand requirement
-                Debug.LogWarning("[HomeBaseUI] PlayerDeckManager.Instance is null in UpdateHandCount");
+                GameLogger.LogWarning(LogCategory.UI, " PlayerDeckManager.Instance is null in UpdateHandCount");
             }
         }
     }
@@ -2327,12 +2221,12 @@ public class HomeBaseUI : MonoBehaviour
                     deckCountText.text = $"Deck: {currentDeck.Count} cards";
                 }
                 
-                Debug.Log($"[HomeBaseUI] UpdateDeckCount: Updated UI to show {currentDeck.Count} cards");
+                GameLogger.LogVerbose(LogCategory.UI, $" UpdateDeckCount: Updated UI to show {currentDeck.Count} cards");
             }
             else
             {
                 deckCountText.text = "Deck: 0 cards";
-                Debug.LogWarning("[HomeBaseUI] UpdateDeckCount: currentDeck is null, showing 0 cards");
+                GameLogger.LogWarning(LogCategory.UI, " UpdateDeckCount: currentDeck is null, showing 0 cards");
             }
         }
     }
@@ -2399,7 +2293,7 @@ public class HomeBaseUI : MonoBehaviour
     {
         if (PlayerDeckManager.Instance == null || currentDeck == null || currentDeck.Count == 0)
         {
-            Debug.LogWarning("[HomeBaseUI] Cannot suggest balanced hand - no deck available");
+            GameLogger.LogWarning(LogCategory.UI, " Cannot suggest balanced hand - no deck available");
             return;
         }
         
@@ -2459,7 +2353,7 @@ public class HomeBaseUI : MonoBehaviour
             }
         }
         
-        Debug.Log($"[HomeBaseUI] Suggested balanced hand - Attack: {suggestedHand.Count(c => c.cardType == CardType.Fight && c.basePower > 0)}, " +
+        GameLogger.LogVerbose(LogCategory.UI, $" Suggested balanced hand - Attack: {suggestedHand.Count(c => c.cardType == CardType.Fight && c.basePower > 0)}, " +
                   $"Defensive: {suggestedHand.Count(c => c.cardType == CardType.Fight && c.baseHealing > 0)}, " +
                   $"Utility: {suggestedHand.Count(c => !(c.cardType == CardType.Fight && (c.basePower > 0 || c.baseHealing > 0)))}");
         
@@ -2468,7 +2362,7 @@ public class HomeBaseUI : MonoBehaviour
         selectedHand.AddRange(suggestedHand);
         DisplayHand();
         
-        Debug.Log("[HomeBaseUI] Balanced hand suggestion applied!");
+        GameLogger.LogVerbose(LogCategory.UI, " Balanced hand suggestion applied!");
     }
     
 
@@ -2476,21 +2370,21 @@ public class HomeBaseUI : MonoBehaviour
     [ContextMenu("Suggest Balanced Hand")]
     public void SuggestBalancedHandManual()
     {
-        Debug.Log("[HomeBaseUI] Manually suggesting balanced hand...");
+        GameLogger.LogVerbose(LogCategory.UI, " Manually suggesting balanced hand...");
         SuggestBalancedHand();
-        Debug.Log("[HomeBaseUI] Balanced hand suggestion complete!");
+        GameLogger.LogVerbose(LogCategory.UI, " Balanced hand suggestion complete!");
     }
     
     [ContextMenu("Check and Fix Card Count")]
     public void CheckAndFixCardCount()
     {
-        Debug.Log("[HomeBaseUI] Checking and fixing card count discrepancy...");
+        GameLogger.LogVerbose(LogCategory.UI, " Checking and fixing card count discrepancy...");
         
         // Check the actual cards in the hand container
         if (handContainer != null)
         {
             CardUI[] handCards = handContainer.GetComponentsInChildren<CardUI>();
-            Debug.Log($"[HomeBaseUI] Found {handCards.Length} CardUI components in hand container");
+            GameLogger.LogVerbose(LogCategory.UI, $" Found {handCards.Length} CardUI components in hand container");
             
             // Update selectedHand to match what's actually in the container
             selectedHand.Clear();
@@ -2499,11 +2393,11 @@ public class HomeBaseUI : MonoBehaviour
                 if (cardUI != null && cardUI.CardData != null)
                 {
                     selectedHand.Add(cardUI.CardData);
-                    Debug.Log($"[HomeBaseUI] Added {cardUI.CardData.cardName} to selectedHand");
+                    GameLogger.LogVerbose(LogCategory.UI, $" Added {cardUI.CardData.cardName} to selectedHand");
                 }
             }
             
-            Debug.Log($"[HomeBaseUI] selectedHand count after fix: {selectedHand.Count}");
+            GameLogger.LogVerbose(LogCategory.UI, $" selectedHand count after fix: {selectedHand.Count}");
             
             // Update the UI
             UpdateRequirementText();
@@ -2515,12 +2409,12 @@ public class HomeBaseUI : MonoBehaviour
                 if (exploreMapButton != null)
                 {
                     exploreMapButton.interactable = true;
-                    Debug.Log("[HomeBaseUI] Explore button enabled after card count fix");
+                    GameLogger.LogVerbose(LogCategory.UI, " Explore button enabled after card count fix");
                 }
             }
         }
         
-        Debug.Log("[HomeBaseUI] Card count check and fix complete!");
+        GameLogger.LogVerbose(LogCategory.UI, " Card count check and fix complete!");
     }
     
     private void TestDeck()
@@ -2548,7 +2442,7 @@ public class HomeBaseUI : MonoBehaviour
                 List<CardSO> currentHand = PlayerDeckManager.Instance.GetCurrentHand();
                 if (currentHand != null && currentHand.Count >= 5) // Increased from 4 for better balance
                 {
-                    Debug.Log("[HomeBaseUI] Cannot add more cards - hand is full (5 cards maximum)");
+                    GameLogger.LogVerbose(LogCategory.UI, " Cannot add more cards - hand is full (5 cards maximum)");
                     return;
                 }
 
@@ -2559,28 +2453,28 @@ public class HomeBaseUI : MonoBehaviour
                     DisplayHand();
                     UpdateHandCount();
                     UpdateDeckCount();
-                    Debug.Log("[HomeBaseUI] Successfully added card to hand.");
+                    GameLogger.LogVerbose(LogCategory.UI, " Successfully added card to hand.");
                 }
                 else
                 {
                     if (PlayerDeckManager.Instance.GetCurrentDeck().Count == 0)
                     {
-                        Debug.Log("[HomeBaseUI] Cannot add more cards - deck is empty!");
+                        GameLogger.LogVerbose(LogCategory.UI, " Cannot add more cards - deck is empty!");
                     }
                     else
                     {
-                        Debug.Log("[HomeBaseUI] Cannot add more cards - hand is full!");
+                        GameLogger.LogVerbose(LogCategory.UI, " Cannot add more cards - hand is full!");
                     }
                 }
             }
             else
             {
-                Debug.LogError("[HomeBaseUI] PlayerDeckManager.Instance is null!");
+                GameLogger.LogError(LogCategory.UI, " PlayerDeckManager.Instance is null!");
             }
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error in AddRandomCardToHand: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $" Error in AddRandomCardToHand: {e.Message}\n{e.StackTrace}");
         }
     }
     
@@ -2603,52 +2497,52 @@ public class HomeBaseUI : MonoBehaviour
             if (currentHand != null && currentHand.Count > 0)
             {
                 BattleContext.SetSelectedHand(currentHand);
-                Debug.Log($"[HomeBaseUI] Stored {currentHand.Count} cards in BattleContext before exploring");
+                GameLogger.LogVerbose(LogCategory.UI, $" Stored {currentHand.Count} cards in BattleContext before exploring");
             }
             else
             {
-                Debug.LogWarning("[HomeBaseUI] No hand available to store in BattleContext");
+                GameLogger.LogWarning(LogCategory.UI, " No hand available to store in BattleContext");
             }
         }
         else
         {
-            Debug.LogWarning("[HomeBaseUI] PlayerDeckManager.Instance is null, cannot store hand");
+            GameLogger.LogWarning(LogCategory.UI, " PlayerDeckManager.Instance is null, cannot store hand");
         }
         
-        Debug.Log("[HomeBaseUI] Explore map button clicked.");
+        GameLogger.LogVerbose(LogCategory.UI, " Explore map button clicked.");
         if (SceneController.Instance != null)
         {
             SceneController.Instance.GoToExploreMap();
         }
         else
         {
-            Debug.LogError("[HomeBaseUI] SceneController not found!");
+            GameLogger.LogError(LogCategory.UI, " SceneController not found!");
         }
     }
     
     private void OnSaveAndQuitClicked()
     {
-        Debug.Log("[HomeBaseUI] Save and quit button clicked.");
+        GameLogger.LogVerbose(LogCategory.UI, " Save and quit button clicked.");
         if (SceneController.Instance != null)
         {
             SceneController.Instance.SaveAndQuit();
         }
         else
         {
-            Debug.LogError("[HomeBaseUI] SceneController not found!");
+            GameLogger.LogError(LogCategory.UI, " SceneController not found!");
         }
     }
     
     private void OnRestartClicked()
     {
-        Debug.Log("[HomeBaseUI] Restart button clicked.");
+        GameLogger.LogVerbose(LogCategory.UI, " Restart button clicked.");
         if (SceneController.Instance != null)
         {
             SceneController.Instance.RestartGame();
         }
         else
         {
-            Debug.LogError("[HomeBaseUI] SceneController not found!");
+            GameLogger.LogError(LogCategory.UI, " SceneController not found!");
         }
     }
     
@@ -2662,7 +2556,7 @@ public class HomeBaseUI : MonoBehaviour
     
     private void ConfirmGameReset()
     {
-        Debug.Log("[HomeBaseUI] Resetting game to start fresh...");
+        GameLogger.LogVerbose(LogCategory.UI, " Resetting game to start fresh...");
         
         // Clear all player data
         if (PlayerDeckManager.Instance != null)
@@ -2703,11 +2597,11 @@ public class HomeBaseUI : MonoBehaviour
     {
         try
         {
-            Debug.Log("[HomeBaseUI] Creating fallback cards...");
+            GameLogger.LogVerbose(LogCategory.UI, " Creating fallback cards...");
             
             if (PlayerDeckManager.Instance == null)
             {
-                Debug.LogError("[HomeBaseUI] PlayerDeckManager is null when creating fallback cards!");
+                GameLogger.LogError(LogCategory.UI, " PlayerDeckManager is null when creating fallback cards!");
                 return;
             }
             
@@ -2886,14 +2780,14 @@ public class HomeBaseUI : MonoBehaviour
                 }
                 
                 PlayerDeckManager.Instance.AddAvailableCard(card);
-                Debug.Log($"[HomeBaseUI] Added fallback card: {card.cardName}");
+                GameLogger.LogVerbose(LogCategory.UI, $" Added fallback card: {card.cardName}");
             }
             
-            Debug.Log($"[HomeBaseUI] Created {fallbackCards.Count} fallback cards.");
+            GameLogger.LogVerbose(LogCategory.UI, $" Created {fallbackCards.Count} fallback cards.");
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"[HomeBaseUI] Error creating fallback cards: {e.Message}\n{e.StackTrace}");
+            GameLogger.LogError(LogCategory.UI, $" Error creating fallback cards: {e.Message}\n{e.StackTrace}");
         }
     }
 
@@ -3008,7 +2902,7 @@ public class HomeBaseUI : MonoBehaviour
         // Validate insert index
         if (insertIndex < 0)
         {
-            Debug.LogWarning($"[HomeBaseUI] Invalid insert index: {insertIndex}, clamping to 0");
+            GameLogger.LogWarning(LogCategory.UI, $" Invalid insert index: {insertIndex}, clamping to 0");
             insertIndex = 0;
         }
         
@@ -3045,55 +2939,55 @@ public class HomeBaseUI : MonoBehaviour
     [ContextMenu("Test Drag Events")]
     public System.Collections.IEnumerator TestDragEvents()
     {
-        Debug.Log("[HomeBaseUI] Testing drag events...");
+        GameLogger.LogVerbose(LogCategory.UI, " Testing drag events...");
         
         // Find all CardUI components
         CardUI[] allCardUIs = FindObjectsByType<CardUI>(FindObjectsSortMode.None);
-        Debug.Log($"[HomeBaseUI] Found {allCardUIs.Length} CardUI components");
+        GameLogger.LogVerbose(LogCategory.UI, $" Found {allCardUIs.Length} CardUI components");
         
         foreach (var cardUI in allCardUIs)
         {
-            Debug.Log($"[HomeBaseUI] Card: {cardUI.CardData?.cardName}, GameObject: {cardUI.gameObject.name}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Card: {cardUI.CardData?.cardName}, GameObject: {cardUI.gameObject.name}");
             
             // Check if the card has the required components
             var image = cardUI.GetComponent<Image>();
             var rectTransform = cardUI.GetComponent<RectTransform>();
             var canvasGroup = cardUI.GetComponent<CanvasGroup>();
             
-            Debug.Log($"[HomeBaseUI] - Image: {image != null}, raycastTarget: {image?.raycastTarget}");
-            Debug.Log($"[HomeBaseUI] - RectTransform: {rectTransform != null}, size: {rectTransform?.sizeDelta}");
-            Debug.Log($"[HomeBaseUI] - CanvasGroup: {canvasGroup != null}, alpha: {canvasGroup?.alpha}");
+            GameLogger.LogVerbose(LogCategory.UI, $" - Image: {image != null}, raycastTarget: {image?.raycastTarget}");
+            GameLogger.LogVerbose(LogCategory.UI, $" - RectTransform: {rectTransform != null}, size: {rectTransform?.sizeDelta}");
+            GameLogger.LogVerbose(LogCategory.UI, $" - CanvasGroup: {canvasGroup != null}, alpha: {canvasGroup?.alpha}");
             
             // Test if the card is active and visible
-            Debug.Log($"[HomeBaseUI] - Active: {cardUI.gameObject.activeInHierarchy}, Position: {cardUI.transform.position}");
+            GameLogger.LogVerbose(LogCategory.UI, $" - Active: {cardUI.gameObject.activeInHierarchy}, Position: {cardUI.transform.position}");
         }
         
         // Check if EventSystem exists
         var eventSystem = FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>();
         if (eventSystem != null)
         {
-            Debug.Log($"[HomeBaseUI] EventSystem found: {eventSystem.name}");
+            GameLogger.LogVerbose(LogCategory.UI, $" EventSystem found: {eventSystem.name}");
         }
         else
         {
-            Debug.LogError("[HomeBaseUI] No EventSystem found in scene!");
+            GameLogger.LogError(LogCategory.UI, " No EventSystem found in scene!");
         }
         
         // Check if Canvas exists
         var canvas = FindFirstObjectByType<Canvas>();
         if (canvas != null)
         {
-            Debug.Log($"[HomeBaseUI] Canvas found: {canvas.name}, renderMode: {canvas.renderMode}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Canvas found: {canvas.name}, renderMode: {canvas.renderMode}");
         }
         else
         {
-            Debug.LogError("[HomeBaseUI] No Canvas found in scene!");
+            GameLogger.LogError(LogCategory.UI, " No Canvas found in scene!");
         }
         
         // Test manual drag event trigger
         if (allCardUIs.Length > 0)
         {
-            Debug.Log("[HomeBaseUI] Testing manual drag event trigger...");
+            GameLogger.LogVerbose(LogCategory.UI, " Testing manual drag event trigger...");
             HandleCardDragStarted(allCardUIs[0]);
             yield return StartCoroutine(TestDragEnd(allCardUIs[0]));
         }
@@ -3110,49 +3004,49 @@ public class HomeBaseUI : MonoBehaviour
     [ContextMenu("Test Container Detection")]
     public void TestContainerDetection()
     {
-        Debug.Log("[HomeBaseUI] Testing container detection...");
+        GameLogger.LogVerbose(LogCategory.UI, " Testing container detection...");
         
         Vector2 mousePos = Input.mousePosition;
-        Debug.Log($"[HomeBaseUI] Current mouse position: {mousePos}");
+        GameLogger.LogVerbose(LogCategory.UI, $" Current mouse position: {mousePos}");
         
         if (handContainer != null)
         {
             bool overHand = IsCardOverContainerAlternative(handContainer);
-            Debug.Log($"[HomeBaseUI] Mouse over hand container: {overHand}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Mouse over hand container: {overHand}");
         }
         
         if (deckContainer != null)
         {
             bool overDeck = IsCardOverContainerAlternative(deckContainer);
-            Debug.Log($"[HomeBaseUI] Mouse over deck container: {overDeck}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Mouse over deck container: {overDeck}");
         }
     }
 
     [ContextMenu("Test Container Highlights")]
     public void TestContainerHighlights()
     {
-        Debug.Log("[HomeBaseUI] Testing container highlights...");
+        GameLogger.LogVerbose(LogCategory.UI, " Testing container highlights...");
         
         if (handContainerHighlight != null)
         {
-            Debug.Log($"[HomeBaseUI] Hand container highlight found: {handContainerHighlight.name}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Hand container highlight found: {handContainerHighlight.name}");
             handContainerHighlight.color = highlightColor;
-            Debug.Log("[HomeBaseUI] Set hand container highlight to highlight color");
+            GameLogger.LogVerbose(LogCategory.UI, " Set hand container highlight to highlight color");
         }
         else
         {
-            Debug.LogError("[HomeBaseUI] Hand container highlight is null!");
+            GameLogger.LogError(LogCategory.UI, " Hand container highlight is null!");
         }
         
         if (deckContainerHighlight != null)
         {
-            Debug.Log($"[HomeBaseUI] Deck container highlight found: {deckContainerHighlight.name}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Deck container highlight found: {deckContainerHighlight.name}");
             deckContainerHighlight.color = highlightColor;
-            Debug.Log("[HomeBaseUI] Set deck container highlight to highlight color");
+            GameLogger.LogVerbose(LogCategory.UI, " Set deck container highlight to highlight color");
         }
         else
         {
-            Debug.LogError("[HomeBaseUI] Deck container highlight is null!");
+            GameLogger.LogError(LogCategory.UI, " Deck container highlight is null!");
         }
         
         // Reset colors after a short delay
@@ -3166,24 +3060,24 @@ public class HomeBaseUI : MonoBehaviour
         if (handContainerHighlight != null)
         {
             handContainerHighlight.color = normalColor;
-            Debug.Log("[HomeBaseUI] Reset hand container highlight to normal color");
+            GameLogger.LogVerbose(LogCategory.UI, " Reset hand container highlight to normal color");
         }
         
         if (deckContainerHighlight != null)
         {
             deckContainerHighlight.color = normalColor;
-            Debug.Log("[HomeBaseUI] Reset deck container highlight to normal color");
+            GameLogger.LogVerbose(LogCategory.UI, " Reset deck container highlight to normal color");
         }
     }
 
     [ContextMenu("Test Card Selection Performance")]
     public void TestCardSelectionPerformance()
     {
-        Debug.Log("[HomeBaseUI] Testing card selection performance...");
+        GameLogger.LogVerbose(LogCategory.UI, " Testing card selection performance...");
         
         if (currentDeck.Count == 0)
         {
-            Debug.LogWarning("[HomeBaseUI] No cards in deck to test selection with!");
+            GameLogger.LogWarning(LogCategory.UI, " No cards in deck to test selection with!");
             return;
         }
         
@@ -3195,35 +3089,35 @@ public class HomeBaseUI : MonoBehaviour
         HandleCardSelection(testCard);
         
         stopwatch.Stop();
-        Debug.Log($"[HomeBaseUI] Card selection took {stopwatch.ElapsedMilliseconds}ms");
+        GameLogger.LogVerbose(LogCategory.UI, $" Card selection took {stopwatch.ElapsedMilliseconds}ms");
         
         // Test clearing selection
         stopwatch.Restart();
         ClearAllCardSelections();
         stopwatch.Stop();
-        Debug.Log($"[HomeBaseUI] Clearing selection took {stopwatch.ElapsedMilliseconds}ms");
+        GameLogger.LogVerbose(LogCategory.UI, $" Clearing selection took {stopwatch.ElapsedMilliseconds}ms");
         
         // Test finding card UI
         stopwatch.Restart();
         CardUI foundCardUI = FindCardUIInContainer(testCard, deckContainer);
         stopwatch.Stop();
-        Debug.Log($"[HomeBaseUI] Finding card UI took {stopwatch.ElapsedMilliseconds}ms, found: {foundCardUI != null}");
+        GameLogger.LogVerbose(LogCategory.UI, $" Finding card UI took {stopwatch.ElapsedMilliseconds}ms, found: {foundCardUI != null}");
     }
 
     [ContextMenu("Test Card Click Detection")]
     public void TestCardClickDetection()
     {
-        Debug.Log("[HomeBaseUI] Testing card click detection...");
+        GameLogger.LogVerbose(LogCategory.UI, " Testing card click detection...");
         
         if (deckContainer == null)
         {
-            Debug.LogError("[HomeBaseUI] Deck container is null!");
+            GameLogger.LogError(LogCategory.UI, " Deck container is null!");
             return;
         }
         
         // Find all cards in the deck
         CardUI[] deckCards = deckContainer.GetComponentsInChildren<CardUI>();
-        Debug.Log($"[HomeBaseUI] Found {deckCards.Length} cards in deck");
+        GameLogger.LogVerbose(LogCategory.UI, $" Found {deckCards.Length} cards in deck");
         
         foreach (var cardUI in deckCards)
         {
@@ -3246,14 +3140,14 @@ public class HomeBaseUI : MonoBehaviour
             }
             else
             {
-                Debug.LogError($"[HomeBaseUI] - Missing Image component on {cardUI.CardData?.cardName}!");
+                GameLogger.LogError(LogCategory.UI, $" - Missing Image component on {cardUI.CardData?.cardName}!");
             }
             
             // Check RectTransform
             var rectTransform = cardUI.GetComponent<RectTransform>();
             if (rectTransform == null)
             {
-                Debug.LogError($"[HomeBaseUI] - Missing RectTransform component on {cardUI.CardData?.cardName}!");
+                GameLogger.LogError(LogCategory.UI, $" - Missing RectTransform component on {cardUI.CardData?.cardName}!");
             }
             
             // Check layer
@@ -3298,17 +3192,17 @@ public class HomeBaseUI : MonoBehaviour
             deckContainerHighlight.raycastTarget = false;
         }
         
-        Debug.Log("[HomeBaseUI] Card click detection test complete");
+        GameLogger.LogVerbose(LogCategory.UI, " Card click detection test complete");
     }
 
     [ContextMenu("Test Manual Card Click")]
     public void TestManualCardClick()
     {
-        Debug.Log("[HomeBaseUI] Testing manual card click...");
+        GameLogger.LogVerbose(LogCategory.UI, " Testing manual card click...");
         
         if (deckContainer == null)
         {
-            Debug.LogError("[HomeBaseUI] Deck container is null!");
+            GameLogger.LogError(LogCategory.UI, " Deck container is null!");
             return;
         }
         
@@ -3316,7 +3210,7 @@ public class HomeBaseUI : MonoBehaviour
         CardUI firstCard = deckContainer.GetComponentInChildren<CardUI>();
         if (firstCard != null)
         {
-            Debug.Log($"[HomeBaseUI] Testing manual click on card: {firstCard.CardData?.cardName}");
+            GameLogger.LogVerbose(LogCategory.UI, $" Testing manual click on card: {firstCard.CardData?.cardName}");
             
             // Manually trigger the card selection
             HandleCardSelection(firstCard.CardData);
@@ -3325,25 +3219,25 @@ public class HomeBaseUI : MonoBehaviour
             var image = firstCard.GetComponent<Image>();
             if (image != null)
             {
-                Debug.Log($"[HomeBaseUI] Card image raycastTarget: {image.raycastTarget}, color.a: {image.color.a}");
+                GameLogger.LogVerbose(LogCategory.UI, $" Card image raycastTarget: {image.raycastTarget}, color.a: {image.color.a}");
             }
         }
         else
         {
-            Debug.LogWarning("[HomeBaseUI] No cards found in deck to test!");
+            GameLogger.LogWarning(LogCategory.UI, " No cards found in deck to test!");
         }
     }
     
     [ContextMenu("Force Refresh Deck Display")]
     public void ForceRefreshDeckDisplay()
     {
-        Debug.Log("[HomeBaseUI] Force refreshing deck display...");
+        GameLogger.LogVerbose(LogCategory.UI, " Force refreshing deck display...");
         
         if (PlayerDeckManager.Instance != null)
         {
             // Reload the deck from PlayerDeckManager
             currentDeck = PlayerDeckManager.Instance.GetCurrentDeck();
-            Debug.Log($"[HomeBaseUI] ForceRefreshDeckDisplay: Reloaded deck with {currentDeck?.Count ?? 0} cards");
+            GameLogger.LogVerbose(LogCategory.UI, $" ForceRefreshDeckDisplay: Reloaded deck with {currentDeck?.Count ?? 0} cards");
             
             // Force display the deck
             DisplayDeck();
@@ -3354,7 +3248,7 @@ public class HomeBaseUI : MonoBehaviour
         }
         else
         {
-            Debug.LogError("[HomeBaseUI] PlayerDeckManager.Instance is null!");
+            GameLogger.LogError(LogCategory.UI, " PlayerDeckManager.Instance is null!");
         }
     }
 
@@ -3429,9 +3323,9 @@ public class HomeBaseUI : MonoBehaviour
     [ContextMenu("Inspect UI Hierarchy")]
     public void InspectUIHierarchy()
     {
-        Debug.Log("[HomeBaseUI] === UI Hierarchy Inspection ===");
+        GameLogger.LogVerbose(LogCategory.UI, " === UI Hierarchy Inspection ===");
         InspectTransformHierarchy(transform, 0);
-        Debug.Log("[HomeBaseUI] === End UI Hierarchy Inspection ===");
+        GameLogger.LogVerbose(LogCategory.UI, " === End UI Hierarchy Inspection ===");
     }
     
     private void InspectTransformHierarchy(Transform transform, int depth)
@@ -3472,17 +3366,17 @@ public class HomeBaseUI : MonoBehaviour
             // Check if player is returning from death
             if (PlayerHealthManager.Instance.IsDead)
             {
-                Debug.Log("[HomeBaseUI] Player returning from death, resetting health to full.");
+                GameLogger.LogVerbose(LogCategory.UI, " Player returning from death, resetting health to full.");
                 PlayerHealthManager.Instance.ResetToFullHealth();
             }
             else
             {
-                Debug.Log("[HomeBaseUI] Player returning normally, health maintained.");
+                GameLogger.LogVerbose(LogCategory.UI, " Player returning normally, health maintained.");
             }
         }
         else
         {
-            Debug.LogWarning("[HomeBaseUI] PlayerHealthManager not found!");
+            GameLogger.LogWarning(LogCategory.UI, " PlayerHealthManager not found!");
         }
     }
     
@@ -3495,14 +3389,14 @@ public class HomeBaseUI : MonoBehaviour
         var eventSystem = FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>();
         if (eventSystem == null)
         {
-            Debug.LogError("[HomeBaseUI] No EventSystem found in scene! Drag and drop will not work.");
+            GameLogger.LogError(LogCategory.UI, " No EventSystem found in scene! Drag and drop will not work.");
         }
         
         // Check if Canvas exists
         var canvas = FindFirstObjectByType<Canvas>();
         if (canvas == null)
         {
-            Debug.LogError("[HomeBaseUI] No Canvas found in scene!");
+            GameLogger.LogError(LogCategory.UI, " No Canvas found in scene!");
         }
         
         ValidateReferences();
@@ -3516,12 +3410,12 @@ public class HomeBaseUI : MonoBehaviour
         // Final validation of container highlights
         if (handContainerHighlight == null)
         {
-            Debug.LogError("[HomeBaseUI] Hand container highlight is still null after initialization!");
+            GameLogger.LogError(LogCategory.UI, " Hand container highlight is still null after initialization!");
         }
         
         if (deckContainerHighlight == null)
         {
-            Debug.LogError("[HomeBaseUI] Deck container highlight is still null after initialization!");
+            GameLogger.LogError(LogCategory.UI, " Deck container highlight is still null after initialization!");
         }
     }
     
@@ -3533,13 +3427,13 @@ public class HomeBaseUI : MonoBehaviour
         // Check if CardUIManager exists
         if (CardUIManager.Instance == null)
         {
-            Debug.LogError("[HomeBaseUI] CardUIManager not found! Make sure it exists in the scene.");
+            GameLogger.LogError(LogCategory.UI, " CardUIManager not found! Make sure it exists in the scene.");
             return;
         }
         
         if (PlayerDeckManager.Instance == null)
         {
-            Debug.LogError("[HomeBaseUI] PlayerDeckManager not found! Make sure it exists in the scene.");
+            GameLogger.LogError(LogCategory.UI, " PlayerDeckManager not found! Make sure it exists in the scene.");
             return;
         }
         
@@ -3547,7 +3441,7 @@ public class HomeBaseUI : MonoBehaviour
         var cardSetupManager = FindFirstObjectByType<CardSetupManager>();
         if (cardSetupManager == null)
         {
-            Debug.LogWarning("[HomeBaseUI] CardSetupManager not found in scene! Creating one automatically...");
+            GameLogger.LogWarning(LogCategory.UI, " CardSetupManager not found in scene! Creating one automatically...");
             cardSetupManager = CardSetupManager.EnsureExists();
         }
         
@@ -3562,7 +3456,7 @@ public class HomeBaseUI : MonoBehaviour
     /// </summary>
     private void LoadSavedProgress()
     {
-        Debug.Log("[HomeBaseUI] Attempting to load saved progress...");
+        GameLogger.LogVerbose(LogCategory.UI, " Attempting to load saved progress...");
         
         // Wait a frame to ensure all managers are initialized
         StartCoroutine(LoadSavedProgressDelayed());
@@ -3584,7 +3478,7 @@ public class HomeBaseUI : MonoBehaviour
         {
             if (SaveSystem.IsGameStateValidForLoading())
             {
-                Debug.Log("[HomeBaseUI] All managers are ready, proceeding to load saved progress");
+                GameLogger.LogVerbose(LogCategory.UI, " All managers are ready, proceeding to load saved progress");
                 break;
             }
             
@@ -3594,20 +3488,20 @@ public class HomeBaseUI : MonoBehaviour
         
         if (waitCount >= maxWaitFrames)
         {
-            Debug.LogWarning("[HomeBaseUI] Timed out waiting for managers to be ready, will start fresh");
+            GameLogger.LogWarning(LogCategory.UI, " Timed out waiting for managers to be ready, will start fresh");
             yield break;
         }
         
         // Check if we have saved progress to load
         if (PlayerPrefs.HasKey("Symbiopic_Save_CurrentChapter"))
         {
-            Debug.Log("[HomeBaseUI] Found saved progress, loading...");
+            GameLogger.LogVerbose(LogCategory.UI, " Found saved progress, loading...");
             
             // Try to load the saved progress
             try
             {
                 SaveSystem.LoadProgressWhenReady();
-                Debug.Log("[HomeBaseUI] Successfully loaded saved progress");
+                GameLogger.LogVerbose(LogCategory.UI, " Successfully loaded saved progress");
                 
                 // Update the UI to reflect the loaded state
                 UpdateRequirementText();
@@ -3628,13 +3522,13 @@ public class HomeBaseUI : MonoBehaviour
             }
             catch (System.Exception e)
             {
-                Debug.LogError($"[HomeBaseUI] Error loading saved progress: {e.Message}\n{e.StackTrace}");
-                Debug.Log("[HomeBaseUI] Will start with fresh game state");
+                GameLogger.LogError(LogCategory.UI, $" Error loading saved progress: {e.Message}\n{e.StackTrace}");
+                GameLogger.LogVerbose(LogCategory.UI, " Will start with fresh game state");
             }
         }
         else
         {
-            Debug.Log("[HomeBaseUI] No saved progress found, starting fresh");
+            GameLogger.LogVerbose(LogCategory.UI, " No saved progress found, starting fresh");
         }
     }
 

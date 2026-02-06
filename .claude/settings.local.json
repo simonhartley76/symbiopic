@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir \"d:\\\\github\\\\Personal\\\\Symbiopic\")",
+      "Bash(cd:*)",
+      "Bash(find:*)"
+    ]
+  }
+}
